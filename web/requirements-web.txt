@@ -1,0 +1,6 @@
+# Python 3.10 environment
+streamlit>=1.50,<2
+numpy>=1.23,<3
+pandas>=1.5,<3
+opencv-python>=4.8,<5
+Pillow>=9.5,<12
