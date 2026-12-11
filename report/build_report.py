@@ -1,0 +1,677 @@
+"""Build the Speech Mirror course report from its Markdown source.
+
+Run with the bundled Python runtime:
+    python report/build_report.py
+"""
+
+from __future__ import annotations
+
+import collections
+import re
+import sys
+import zipfile
+from pathlib import Path
+
+from docx import Document
+from docx.enum.table import WD_CELL_VERTICAL_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+from docx.shared import Inches, Pt, RGBColor
+from PIL import Image, ImageDraw, ImageFont
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8")
+
+
+ROOT = Path(__file__).resolve().parents[1]
+REPORT_DIR = ROOT / "report"
+ASSET_DIR = ROOT / "docs" / "report-assets"
+SOURCE_MD = REPORT_DIR / "实验报告_初稿.md"
+OUTPUT_DOCX = REPORT_DIR / "实验报告_初稿.docx"
+EMOTION_ZIP = ROOT / "CK+" / "data" / "Emotion_labels.zip"
+
+BLACK = "000000"
+NAVY = "243F60"
+PALE_BLUE = "EAF1F8"
+MID_BLUE = "D7E3F0"
+BORDER = "D9D9D9"
+BODY_FONT = "SimSun"
+HEADING_FONT = "Microsoft YaHei"
+
+
+def _set_run_font(run, name: str, size: float | None = None, bold: bool | None = None):
+    run.font.name = name
+    run._element.get_or_add_rPr().rFonts.set(qn("w:eastAsia"), name)
+    run._element.get_or_add_rPr().rFonts.set(qn("w:ascii"), name)
+    run._element.get_or_add_rPr().rFonts.set(qn("w:hAnsi"), name)
+    if size is not None:
+        run.font.size = Pt(size)
+    if bold is not None:
+        run.bold = bold
+
+
+def _clear_cell(cell):
+    cell.text = ""
+    paragraph = cell.paragraphs[0]
+    paragraph.paragraph_format.space_after = Pt(0)
+    paragraph.paragraph_format.space_before = Pt(0)
+    return paragraph
+
+
+def _set_cell_shading(cell, fill: str):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    shd = tc_pr.find(qn("w:shd"))
+    if shd is None:
+        shd = OxmlElement("w:shd")
+        tc_pr.append(shd)
+    shd.set(qn("w:fill"), fill)
+
+
+def _set_cell_width(cell, width_inches: float):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    tc_w = tc_pr.find(qn("w:tcW"))
+    if tc_w is None:
+        tc_w = OxmlElement("w:tcW")
+        tc_pr.append(tc_w)
+    tc_w.set(qn("w:w"), str(int(width_inches * 1440)))
+    tc_w.set(qn("w:type"), "dxa")
+
+
+def _set_cell_margins(cell, top=90, start=90, bottom=90, end=90):
+    tc_pr = cell._tc.get_or_add_tcPr()
+    tc_mar = tc_pr.first_child_found_in("w:tcMar")
+    if tc_mar is None:
+        tc_mar = OxmlElement("w:tcMar")
+        tc_pr.append(tc_mar)
+    for side, value in (("top", top), ("start", start), ("bottom", bottom), ("end", end)):
+        node = tc_mar.find(qn(f"w:{side}"))
+        if node is None:
+            node = OxmlElement(f"w:{side}")
+            tc_mar.append(node)
+        node.set(qn("w:w"), str(value))
+        node.set(qn("w:type"), "dxa")
+
+
+def _set_table_borders(table):
+    tbl_pr = table._tbl.tblPr
+    borders = tbl_pr.first_child_found_in("w:tblBorders")
+    if borders is None:
+        borders = OxmlElement("w:tblBorders")
+        tbl_pr.append(borders)
+    for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        node = borders.find(qn(f"w:{edge}"))
+        if node is None:
+            node = OxmlElement(f"w:{edge}")
+            borders.append(node)
+        node.set(qn("w:val"), "single")
+        node.set(qn("w:sz"), "5")
+        node.set(qn("w:space"), "0")
+        node.set(qn("w:color"), BORDER)
+
+
+def _set_repeat_table_header(row):
+    tr_pr = row._tr.get_or_add_trPr()
+    repeat = OxmlElement("w:tblHeader")
+    repeat.set(qn("w:val"), "true")
+    tr_pr.append(repeat)
+
+
+def _add_page_field(paragraph):
+    run = paragraph.add_run()
+    begin = OxmlElement("w:fldChar")
+    begin.set(qn("w:fldCharType"), "begin")
+    instr = OxmlElement("w:instrText")
+    instr.set(qn("xml:space"), "preserve")
+    instr.text = " PAGE "
+    separate = OxmlElement("w:fldChar")
+    separate.set(qn("w:fldCharType"), "separate")
+    text = OxmlElement("w:t")
+    text.text = "1"
+    end = OxmlElement("w:fldChar")
+    end.set(qn("w:fldCharType"), "end")
+    run._r.extend([begin, instr, separate, text, end])
+    _set_run_font(run, BODY_FONT, 9)
+
+
+def _configure_document(document: Document):
+    section = document.sections[0]
+    section.page_width = Inches(8.5)
+    section.page_height = Inches(11)
+    section.top_margin = Inches(0.78)
+    section.bottom_margin = Inches(0.72)
+    section.left_margin = Inches(0.82)
+    section.right_margin = Inches(0.82)
+    section.header_distance = Inches(0.28)
+    section.footer_distance = Inches(0.28)
+
+    normal = document.styles["Normal"]
+    normal.font.name = BODY_FONT
+    normal._element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
+    normal.font.size = Pt(11)
+    normal.font.color.rgb = RGBColor(0, 0, 0)
+    normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+    normal.paragraph_format.line_spacing_rule = WD_LINE_SPACING.ONE_POINT_FIVE
+    normal.paragraph_format.space_after = Pt(6)
+    normal.paragraph_format.first_line_indent = Pt(22)
+
+    for style_name, size, before, after in (
+        ("Title", 23, 0, 12),
+        ("Heading 1", 16, 18, 8),
+        ("Heading 2", 13, 13, 5),
+        ("Heading 3", 11.5, 10, 4),
+    ):
+        style = document.styles[style_name]
+        style.font.name = HEADING_FONT
+        style._element.rPr.rFonts.set(qn("w:eastAsia"), HEADING_FONT)
+        style.font.size = Pt(size)
+        style.font.bold = True
+        style.font.color.rgb = RGBColor(0, 0, 0)
+        style.paragraph_format.space_before = Pt(before)
+        style.paragraph_format.space_after = Pt(after)
+        style.paragraph_format.keep_with_next = True
+        style.paragraph_format.keep_together = True
+        style.paragraph_format.first_line_indent = Pt(0)
+
+    title_style = document.styles["Title"]
+    title_style_p_pr = title_style._element.get_or_add_pPr()
+    for border in list(title_style_p_pr.findall(qn("w:pBdr"))):
+        title_style_p_pr.remove(border)
+
+    for style_name in ("List Bullet", "List Number"):
+        style = document.styles[style_name]
+        style.font.name = BODY_FONT
+        style._element.rPr.rFonts.set(qn("w:eastAsia"), BODY_FONT)
+        style.font.size = Pt(11)
+        style.font.color.rgb = RGBColor(0, 0, 0)
+        style.paragraph_format.space_after = Pt(3)
+        style.paragraph_format.first_line_indent = Pt(0)
+
+    footer = section.footer
+    paragraph = footer.paragraphs[0]
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    prefix = paragraph.add_run("第 ")
+    _set_run_font(prefix, BODY_FONT, 9)
+    _add_page_field(paragraph)
+    suffix = paragraph.add_run(" 页")
+    _set_run_font(suffix, BODY_FONT, 9)
+
+    props = document.core_properties
+    props.title = "演讲之镜实验报告初稿"
+    props.subject = "数字图像处理期末大作业选题一"
+    props.author = "待填写"
+    props.keywords = "数字图像处理, CK+, HOG, SVM, 弱监督, 演讲表达"
+
+
+def _font(size: int, bold: bool = False):
+    candidates = [
+        Path("C:/Windows/Fonts/msyhbd.ttc" if bold else "C:/Windows/Fonts/msyh.ttc"),
+        Path("C:/Windows/Fonts/simhei.ttf"),
+        Path("C:/Windows/Fonts/simsun.ttc"),
+    ]
+    for candidate in candidates:
+        if candidate.exists():
+            return ImageFont.truetype(str(candidate), size)
+    return ImageFont.load_default()
+
+
+def _rounded_box(draw, box, text, fill, outline="#4F5F70", font_size=32):
+    draw.rounded_rectangle(box, radius=18, fill=fill, outline=outline, width=3)
+    x1, y1, x2, y2 = box
+    draw.multiline_text(
+        ((x1 + x2) / 2, (y1 + y2) / 2),
+        text,
+        font=_font(font_size),
+        fill="#111111",
+        anchor="mm",
+        align="center",
+        spacing=7,
+    )
+
+
+def _arrow(draw, start, end, color="#44515E", width=4):
+    draw.line([start, end], fill=color, width=width)
+    x1, y1 = start
+    x2, y2 = end
+    dx, dy = x2 - x1, y2 - y1
+    length = max((dx * dx + dy * dy) ** 0.5, 1)
+    ux, uy = dx / length, dy / length
+    px, py = -uy, ux
+    tip = (x2, y2)
+    base = (x2 - ux * 20, y2 - uy * 20)
+    draw.polygon(
+        [
+            tip,
+            (base[0] + px * 9, base[1] + py * 9),
+            (base[0] - px * 9, base[1] - py * 9),
+        ],
+        fill=color,
+    )
+
+
+def _generate_flowchart(path: Path):
+    image = Image.new("RGB", (2100, 1450), "white")
+    draw = ImageDraw.Draw(image)
+
+    central = [
+        ("图片 / 视频 / 摄像头", (600, 102, 1500, 210), "#E8EEF5"),
+        ("输入预览与质量检测", (600, 292, 1500, 400), "#F4F6F8"),
+        ("dlib 人脸框与 68 点关键点", (535, 482, 1565, 590), "#F4F6F8"),
+        ("双眼对齐与双线性插值", (600, 672, 1500, 780), "#F4F6F8"),
+    ]
+    for text, box, fill in central:
+        _rounded_box(draw, box, text, fill, font_size=34)
+
+    branch = [
+        ("HOG / LBP 外观特征", (245, 860, 945, 988), "#DCE7F3"),
+        ("眼、嘴几何比例", (1155, 860, 1855, 988), "#E6EDF4"),
+    ]
+    for text, box, fill in branch:
+        _rounded_box(draw, box, text, fill, font_size=31)
+
+    right = [
+        ("SVM 分类\n与弱监督强度", (1480, 1058, 1838, 1192), "#D9E5F1"),
+        ("个人基线\n与时序事件", (1480, 1212, 1838, 1346), "#D9E5F1"),
+        ("可靠性门控\n与演讲报告", (1480, 1366, 1838, 1420), "#D9E5F1"),
+    ]
+    # Avoid overly tight bottom placement.
+    right = [
+        ("SVM 分类\n与弱监督强度", (1480, 1040, 1838, 1164), "#D9E5F1"),
+        ("个人基线\n与时序事件", (1480, 1190, 1838, 1316), "#D9E5F1"),
+        ("可靠性门控\n与演讲报告", (1480, 1342, 1838, 1418), "#D9E5F1"),
+    ]
+    for text, box, fill in right:
+        _rounded_box(draw, box, text, fill, font_size=29)
+
+    _arrow(draw, (1050, 210), (1050, 292))
+    _arrow(draw, (1050, 400), (1050, 482))
+    _arrow(draw, (1050, 590), (1050, 672))
+    _arrow(draw, (1050, 780), (595, 860))
+    _arrow(draw, (1050, 780), (1505, 860))
+    _arrow(draw, (945, 924), (1480, 1088))
+    _arrow(draw, (1855, 924), (1659, 1040))
+    _arrow(draw, (1659, 1164), (1659, 1190))
+    _arrow(draw, (1659, 1316), (1659, 1342))
+
+    draw.text(
+        (70, 1338),
+        "外部模块：dlib 检测与关键点",
+        font=_font(26),
+        fill="#555555",
+    )
+    draw.text(
+        (70, 1382),
+        "本项目：质量、对齐、特征融合、强度、时序、门控与报告",
+        font=_font(26),
+        fill="#555555",
+    )
+    image.save(path, dpi=(300, 300))
+
+
+def _count_ckplus_emotions() -> collections.Counter[int]:
+    counts: collections.Counter[int] = collections.Counter()
+    with zipfile.ZipFile(EMOTION_ZIP) as archive:
+        for name in archive.namelist():
+            if not name.endswith("_emotion.txt"):
+                continue
+            raw = archive.read(name).decode("utf-8-sig", "replace").strip()
+            if raw:
+                counts[int(float(raw))] += 1
+    return counts
+
+
+def _generate_ckplus_chart(path: Path):
+    labels = ["愤怒", "蔑视", "厌恶", "恐惧", "快乐", "悲伤", "惊讶"]
+    counts = _count_ckplus_emotions()
+    values = [counts[index] for index in range(1, 8)]
+    width, height = 2100, 1170
+    image = Image.new("RGB", (width, height), "white")
+    draw = ImageDraw.Draw(image)
+    left, right, top, bottom = 170, 70, 65, 160
+    plot_left, plot_right = left, width - right
+    plot_top, plot_bottom = top, height - bottom
+    y_max = 100
+
+    for tick in range(0, 101, 20):
+        y = plot_bottom - (tick / y_max) * (plot_bottom - plot_top)
+        draw.line([(plot_left, y), (plot_right, y)], fill="#D9D9D9", width=2)
+        draw.text(
+            (plot_left - 24, y),
+            str(tick),
+            font=_font(24),
+            fill="#444444",
+            anchor="rm",
+        )
+
+    slot = (plot_right - plot_left) / len(labels)
+    bar_width = slot * 0.56
+    for index, (label, value) in enumerate(zip(labels, values)):
+        center = plot_left + slot * (index + 0.5)
+        bar_top = plot_bottom - (value / y_max) * (plot_bottom - plot_top)
+        box = [
+            center - bar_width / 2,
+            bar_top,
+            center + bar_width / 2,
+            plot_bottom,
+        ]
+        draw.rounded_rectangle(box, radius=7, fill="#526D8D")
+        draw.text(
+            (center, bar_top - 16),
+            str(value),
+            font=_font(27, bold=True),
+            fill="#111111",
+            anchor="mb",
+        )
+        draw.text(
+            (center, plot_bottom + 32),
+            label,
+            font=_font(28),
+            fill="#111111",
+            anchor="ma",
+        )
+
+    draw.line([(plot_left, plot_bottom), (plot_right, plot_bottom)], fill="#A6A6A6", width=3)
+    draw.text(
+        (32, (plot_top + plot_bottom) / 2),
+        "CK+ 表情序列数",
+        font=_font(27),
+        fill="#222222",
+        anchor="lm",
+    )
+    image.save(path, dpi=(300, 300))
+
+
+def _ensure_assets():
+    ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    flow = ASSET_DIR / "system_flow.png"
+    counts = ASSET_DIR / "ckplus_emotion_counts.png"
+    _generate_flowchart(flow)
+    _generate_ckplus_chart(counts)
+    return {"flow": flow, "ckplus": counts}
+
+
+def _add_inline_runs(paragraph, text: str, body_size: float = 11, indent: bool = True):
+    if not indent:
+        paragraph.paragraph_format.first_line_indent = Pt(0)
+    parts = re.split(r"(\*\*.*?\*\*|`.*?`)", text)
+    for part in parts:
+        if not part:
+            continue
+        if part.startswith("**") and part.endswith("**"):
+            run = paragraph.add_run(part[2:-2])
+            _set_run_font(run, HEADING_FONT, body_size, True)
+        elif part.startswith("`") and part.endswith("`"):
+            run = paragraph.add_run(part[1:-1])
+            _set_run_font(run, "Consolas", body_size - 0.5)
+            run.font.color.rgb = RGBColor(38, 74, 110)
+        else:
+            run = paragraph.add_run(part)
+            _set_run_font(run, BODY_FONT, body_size)
+
+
+def _add_table(document: Document, rows: list[list[str]]):
+    if not rows:
+        return
+    column_count = max(len(row) for row in rows)
+    normalized = [row + [""] * (column_count - len(row)) for row in rows]
+    widths = _table_widths(normalized)
+    table = document.add_table(rows=len(normalized), cols=column_count)
+    table.autofit = False
+    table.alignment = 1
+    _set_table_borders(table)
+    _set_repeat_table_header(table.rows[0])
+
+    for row_index, row in enumerate(normalized):
+        for col_index, text in enumerate(row):
+            cell = table.cell(row_index, col_index)
+            _set_cell_width(cell, widths[col_index])
+            _set_cell_margins(cell)
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            paragraph = _clear_cell(cell)
+            paragraph.paragraph_format.line_spacing = 1.08
+            paragraph.paragraph_format.space_after = Pt(0)
+            if row_index == 0:
+                paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                _set_cell_shading(cell, NAVY)
+                run = paragraph.add_run(text.strip())
+                _set_run_font(run, HEADING_FONT, 9.5, True)
+                run.font.color.rgb = RGBColor(255, 255, 255)
+            else:
+                _set_cell_shading(cell, "FFFFFF" if row_index % 2 else PALE_BLUE)
+                short = len(text.strip()) <= 8
+                paragraph.alignment = (
+                    WD_ALIGN_PARAGRAPH.CENTER if short else WD_ALIGN_PARAGRAPH.LEFT
+                )
+                _add_inline_runs(paragraph, text.strip(), body_size=9.5, indent=False)
+    spacer = document.add_paragraph()
+    spacer.paragraph_format.space_after = Pt(2)
+    spacer.paragraph_format.line_spacing = 1.0
+    spacer.paragraph_format.first_line_indent = Pt(0)
+
+
+def _table_widths(rows: list[list[str]]) -> list[float]:
+    cols = len(rows[0])
+    if cols == 2:
+        return [1.65, 5.13]
+    if cols == 3:
+        return [1.1, 4.72, 0.96]
+    return [6.78 / cols] * cols
+
+
+def _add_figure(document: Document, path: Path, caption: str, width_inches: float):
+    paragraph = document.add_paragraph()
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    paragraph.paragraph_format.first_line_indent = Pt(0)
+    paragraph.paragraph_format.space_before = Pt(5)
+    paragraph.paragraph_format.space_after = Pt(4)
+    paragraph.paragraph_format.keep_with_next = True
+    run = paragraph.add_run()
+    run.add_picture(str(path), width=Inches(width_inches))
+
+    cap = document.add_paragraph()
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    cap.paragraph_format.first_line_indent = Pt(0)
+    cap.paragraph_format.space_after = Pt(8)
+    cap.paragraph_format.line_spacing = 1.0
+    cap.paragraph_format.keep_together = True
+    run = cap.add_run(caption)
+    _set_run_font(run, BODY_FONT, 9.3)
+    run.italic = True
+
+
+def _add_cover(document: Document):
+    for _ in range(2):
+        document.add_paragraph()
+    title = document.add_paragraph(style="Title")
+    title.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title.paragraph_format.space_before = Pt(18)
+    title.paragraph_format.space_after = Pt(14)
+    title_p_pr = title._p.get_or_add_pPr()
+    for border in list(title_p_pr.findall(qn("w:pBdr"))):
+        title_p_pr.remove(border)
+    run = title.add_run("演讲之镜")
+    _set_run_font(run, HEADING_FONT, 24, True)
+
+    subtitle = document.add_paragraph()
+    subtitle.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    subtitle.paragraph_format.first_line_indent = Pt(0)
+    subtitle.paragraph_format.space_after = Pt(12)
+    run = subtitle.add_run("基于个人基线与表情强度时序反馈的演讲表达训练系统")
+    _set_run_font(run, HEADING_FONT, 15, True)
+
+    line = document.add_paragraph()
+    line.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    line.paragraph_format.first_line_indent = Pt(0)
+    line.paragraph_format.space_after = Pt(46)
+    run = line.add_run("数字图像处理期末大作业 · 实验报告初稿")
+    _set_run_font(run, BODY_FONT, 12)
+
+    table = document.add_table(rows=4, cols=2)
+    table.alignment = 1
+    table.autofit = False
+    _set_table_borders(table)
+    values = [
+        ("姓    名", "待填写"),
+        ("班    级", "待填写"),
+        ("学    号", "待填写"),
+        ("日    期", "2026 年 12 月"),
+    ]
+    for row, (label, value) in zip(table.rows, values):
+        for idx, text in enumerate((label, value)):
+            cell = row.cells[idx]
+            _set_cell_width(cell, 1.55 if idx == 0 else 2.85)
+            _set_cell_margins(cell, top=120, bottom=120)
+            cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
+            paragraph = _clear_cell(cell)
+            paragraph.alignment = (
+                WD_ALIGN_PARAGRAPH.RIGHT if idx == 0 else WD_ALIGN_PARAGRAPH.CENTER
+            )
+            _set_cell_shading(cell, "F4F6F8" if idx == 0 else "FFFFFF")
+            run = paragraph.add_run(text)
+            _set_run_font(run, BODY_FONT, 11, idx == 0)
+
+    note = document.add_paragraph()
+    note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    note.paragraph_format.first_line_indent = Pt(0)
+    note.paragraph_format.space_before = Pt(38)
+    run = note.add_run("系统分析可见表情表达变化，不判断真实心理状态")
+    _set_run_font(run, BODY_FONT, 10.5)
+    run.font.color.rgb = RGBColor(70, 70, 70)
+    document.add_page_break()
+
+
+def _add_contents(document: Document, headings: list[str]):
+    heading = document.add_paragraph("目录", style="Heading 1")
+    heading.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    heading.paragraph_format.space_after = Pt(12)
+    for text in headings:
+        p = document.add_paragraph()
+        p.paragraph_format.first_line_indent = Pt(0)
+        p.paragraph_format.left_indent = Pt(8)
+        p.paragraph_format.space_after = Pt(4)
+        p.paragraph_format.line_spacing = 1.15
+        run = p.add_run(text.replace("**", ""))
+        _set_run_font(run, BODY_FONT, 10.5)
+    document.add_page_break()
+
+
+def _parse_table(lines: list[str], start: int):
+    rows: list[list[str]] = []
+    index = start
+    while index < len(lines) and lines[index].strip().startswith("|"):
+        raw = lines[index].strip().strip("|")
+        cells = [cell.strip() for cell in raw.split("|")]
+        if not all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
+            rows.append(cells)
+        index += 1
+    return rows, index
+
+
+def _build_document(assets: dict[str, Path]):
+    lines = SOURCE_MD.read_text(encoding="utf-8").splitlines()
+    first_break = lines.index("{{PAGEBREAK}}")
+    body_lines = lines[first_break + 1 :]
+    headings = [
+        line[2:].strip()
+        for line in body_lines
+        if line.startswith("# ") and not line.startswith("## ")
+    ]
+
+    document = Document()
+    _configure_document(document)
+    _add_cover(document)
+    _add_contents(document, headings)
+
+    index = 0
+    paragraph_buffer: list[str] = []
+
+    def flush_paragraph():
+        if not paragraph_buffer:
+            return
+        text = " ".join(part.strip() for part in paragraph_buffer if part.strip())
+        paragraph_buffer.clear()
+        if not text:
+            return
+        paragraph = document.add_paragraph()
+        _add_inline_runs(paragraph, text)
+
+    while index < len(body_lines):
+        raw = body_lines[index]
+        line = raw.strip()
+        if not line:
+            flush_paragraph()
+            index += 1
+            continue
+        if line == "{{PAGEBREAK}}":
+            flush_paragraph()
+            document.add_page_break()
+            index += 1
+            continue
+        if line.startswith("{{FIGURE:"):
+            flush_paragraph()
+            name = line[len("{{FIGURE:") : -2]
+            if name == "flow":
+                _add_figure(
+                    document,
+                    assets["flow"],
+                    "图 1  演讲之镜系统总体流程",
+                    6.35,
+                )
+            elif name == "ckplus":
+                _add_figure(
+                    document,
+                    assets["ckplus"],
+                    "图 2  CK+ 七类表情序列数量（本地标签文件统计）",
+                    5.25,
+                )
+            index += 1
+            continue
+        if line.startswith("|"):
+            flush_paragraph()
+            rows, index = _parse_table(body_lines, index)
+            _add_table(document, rows)
+            continue
+        if line.startswith("### "):
+            flush_paragraph()
+            document.add_heading(line[4:], level=3)
+            index += 1
+            continue
+        if line.startswith("## "):
+            flush_paragraph()
+            if line[3:] != "基于个人基线与表情强度时序反馈的演讲表达训练系统":
+                document.add_heading(line[3:], level=2)
+            index += 1
+            continue
+        if line.startswith("# "):
+            flush_paragraph()
+            document.add_heading(line[2:], level=1)
+            index += 1
+            continue
+        if re.match(r"^\d+\.\s+", line):
+            flush_paragraph()
+            paragraph = document.add_paragraph(style="List Number")
+            _add_inline_runs(paragraph, re.sub(r"^\d+\.\s+", "", line), indent=False)
+            index += 1
+            continue
+        if line.startswith("- "):
+            flush_paragraph()
+            paragraph = document.add_paragraph(style="List Bullet")
+            _add_inline_runs(paragraph, line[2:], indent=False)
+            index += 1
+            continue
+        paragraph_buffer.append(raw)
+        index += 1
+
+    flush_paragraph()
+    document.save(OUTPUT_DOCX)
+
+
+def main():
+    assets = _ensure_assets()
+    _build_document(assets)
+    print(f"Created: {OUTPUT_DOCX}")
+    print(f"Assets: {ASSET_DIR}")
+
+
+if __name__ == "__main__":
+    main()
