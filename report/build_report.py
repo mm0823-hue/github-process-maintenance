@@ -7,6 +7,8 @@ Run with the bundled Python runtime:
 from __future__ import annotations
 
 import collections
+import csv
+import json
 import re
 import sys
 import zipfile
@@ -30,6 +32,14 @@ ASSET_DIR = ROOT / "docs" / "report-assets"
 SOURCE_MD = REPORT_DIR / "实验报告_初稿.md"
 OUTPUT_DOCX = REPORT_DIR / "实验报告_初稿.docx"
 EMOTION_ZIP = ROOT / "CK+" / "data" / "Emotion_labels.zip"
+FIRST_IMAGE_DIR = ROOT / "experiments" / "results" / "first_ckplus_image"
+CLASSIFIER_TUNING = (
+    ROOT
+    / "experiments"
+    / "results"
+    / "classifier_tuning"
+    / "tuning_metrics.json"
+)
 
 BLACK = "000000"
 NAVY = "243F60"
@@ -324,10 +334,10 @@ def _generate_ckplus_chart(path: Path):
     labels = ["愤怒", "蔑视", "厌恶", "恐惧", "快乐", "悲伤", "惊讶"]
     counts = _count_ckplus_emotions()
     values = [counts[index] for index in range(1, 8)]
-    width, height = 2100, 1170
+    width, height = 2100, 760
     image = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(image)
-    left, right, top, bottom = 170, 70, 65, 160
+    left, right, top, bottom = 170, 70, 38, 108
     plot_left, plot_right = left, width - right
     plot_top, plot_bottom = top, height - bottom
     y_max = 100
@@ -381,13 +391,152 @@ def _generate_ckplus_chart(path: Path):
     image.save(path, dpi=(300, 300))
 
 
+def _generate_first_image_figure(path: Path):
+    face = Image.open(FIRST_IMAGE_DIR / "01_face_box.png").convert("RGB")
+    points = Image.open(FIRST_IMAGE_DIR / "02_landmarks.png").convert("RGB")
+    aligned = Image.open(FIRST_IMAGE_DIR / "03_aligned_face.png").convert("RGB")
+
+    canvas = Image.new("RGB", (1800, 740), "white")
+    draw = ImageDraw.Draw(canvas)
+    panels = [
+        ("人脸框", face, 45, 105, 650, 498),
+        ("68 点关键点", points, 745, 105, 650, 498),
+        ("对齐人脸 160×160", aligned, 1450, 105, 305, 305),
+    ]
+    for label, source, x, y, width, height in panels:
+        draw.text(
+            (x, 47),
+            label,
+            font=_font(32, bold=True),
+            fill="#111111",
+            anchor="ma",
+        )
+        resized = source.copy()
+        resized.thumbnail((width, height), Image.Resampling.LANCZOS)
+        image_x = x + (width - resized.width) // 2
+        image_y = y + (height - resized.height) // 2
+        canvas.paste(resized, (image_x, image_y))
+        draw.rectangle(
+            [x, y, x + width, y + height],
+            outline="#D0D7DE",
+            width=2,
+        )
+    draw.text(
+        (70, 665),
+        "数据来源：CK+ S005/001 末帧；检测与关键点由 dlib 实际运行生成",
+        font=_font(23),
+        fill="#555555",
+    )
+    canvas.save(path, dpi=(300, 300))
+
+
+def _generate_confusion_figure(path: Path):
+    with CLASSIFIER_TUNING.open(encoding="utf-8") as handle:
+        payload = json.load(handle)
+    labels_en = payload["labels"]
+    labels_zh = {
+        "anger": "愤怒",
+        "contempt": "蔑视",
+        "disgust": "厌恶",
+        "fear": "恐惧",
+        "happy": "快乐",
+        "sad": "悲伤",
+        "surprise": "惊讶",
+    }
+    matrix = payload["confusion_matrix"]
+    maximum = max(max(row) for row in matrix)
+
+    canvas = Image.new("RGB", (1900, 1740), "white")
+    draw = ImageDraw.Draw(canvas)
+    left, top = 390, 230
+    cell = 190
+    grid_right = left + cell * len(labels_en)
+    grid_bottom = top + cell * len(labels_en)
+
+    draw.text(
+        (left + (grid_right - left) / 2, 70),
+        "预测类别",
+        font=_font(32, bold=True),
+        fill="#111111",
+        anchor="ma",
+    )
+    draw.text(
+        (48, top + (grid_bottom - top) / 2),
+        "真实类别",
+        font=_font(32, bold=True),
+        fill="#111111",
+        anchor="lm",
+    )
+
+    for col, label in enumerate(labels_en):
+        draw.text(
+            (left + cell * (col + 0.5), 168),
+            labels_zh[label],
+            font=_font(27, bold=True),
+            fill="#111111",
+            anchor="ma",
+        )
+    for row, label in enumerate(labels_en):
+        draw.text(
+            (left - 35, top + cell * (row + 0.5)),
+            labels_zh[label],
+            font=_font(27, bold=True),
+            fill="#111111",
+            anchor="rm",
+        )
+
+    palette = ["#F5F8FB", "#DCE8F4", "#BDD3EA", "#94B7DC", "#648EBB", "#315B89"]
+    for row, values in enumerate(matrix):
+        for col, value in enumerate(values):
+            ratio = value / max(1, maximum)
+            color = palette[min(len(palette) - 1, int(ratio * (len(palette) - 1)))]
+            x1 = left + col * cell
+            y1 = top + row * cell
+            draw.rectangle(
+                [x1, y1, x1 + cell, y1 + cell],
+                fill=color,
+                outline="#FFFFFF",
+                width=4,
+            )
+            text_color = "#FFFFFF" if value >= 5 else "#111111"
+            draw.text(
+                (x1 + cell / 2, y1 + cell / 2),
+                str(value),
+                font=_font(36, bold=True),
+                fill=text_color,
+                anchor="mm",
+            )
+
+    draw.rectangle(
+        [left, top, grid_right, grid_bottom],
+        outline="#5F6B76",
+        width=3,
+    )
+    draw.text(
+        (left, grid_bottom + 45),
+        "Accuracy 0.4000  ·  Macro-F1 0.2505  ·  35 个测试序列",
+        font=_font(30, bold=True),
+        fill="#111111",
+    )
+    canvas.save(path, dpi=(300, 300))
+
+
 def _ensure_assets():
     ASSET_DIR.mkdir(parents=True, exist_ok=True)
     flow = ASSET_DIR / "system_flow.png"
     counts = ASSET_DIR / "ckplus_emotion_counts.png"
+    first_image = ASSET_DIR / "first_ckplus_pipeline.png"
+    confusion = ASSET_DIR / "classifier_confusion_matrix.png"
     _generate_flowchart(flow)
     _generate_ckplus_chart(counts)
-    return {"flow": flow, "ckplus": counts}
+    _generate_first_image_figure(first_image)
+    _generate_confusion_figure(confusion)
+    return {
+        "flow": flow,
+        "ckplus": counts,
+        "first_ckplus": first_image,
+        "confusion": confusion,
+    }
 
 
 def _add_inline_runs(paragraph, text: str, body_size: float = 11, indent: bool = True):
@@ -425,7 +574,8 @@ def _add_table(document: Document, rows: list[list[str]]):
         for col_index, text in enumerate(row):
             cell = table.cell(row_index, col_index)
             _set_cell_width(cell, widths[col_index])
-            _set_cell_margins(cell)
+            cell_margin = 45 if len(normalized) >= 8 and column_count == 3 else 90
+            _set_cell_margins(cell, top=cell_margin, bottom=cell_margin)
             cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
             paragraph = _clear_cell(cell)
             paragraph.paragraph_format.line_spacing = 1.08
@@ -622,7 +772,21 @@ def _build_document(assets: dict[str, Path]):
                     document,
                     assets["ckplus"],
                     "图 2  CK+ 七类表情序列数量（本地标签文件统计）",
-                    5.25,
+                    6.20,
+                )
+            elif name == "first_ckplus":
+                _add_figure(
+                    document,
+                    assets["first_ckplus"],
+                    "图 3  CK+ 首图的人脸框、68 点与对齐结果",
+                    6.55,
+                )
+            elif name == "confusion":
+                _add_figure(
+                    document,
+                    assets["confusion"],
+                    "图 4  按受试者划分的七类测试混淆矩阵",
+                    5.45,
                 )
             index += 1
             continue
@@ -663,6 +827,14 @@ def _build_document(assets: dict[str, Path]):
         index += 1
 
     flush_paragraph()
+    for paragraph in reversed(document.paragraphs):
+        if paragraph.text.strip():
+            break
+        if paragraph._p.findall(".//" + qn("w:drawing")):
+            break
+        parent = paragraph._p.getparent()
+        if parent is not None:
+            parent.remove(paragraph._p)
     document.save(OUTPUT_DOCX)
 
 
