@@ -12,7 +12,10 @@ import numpy as np
 
 from .classifier import DEFAULT_MODEL_PATH, ExpressionClassifier
 from .face_pipeline import DlibFacePipeline, draw_face_box, draw_landmarks
+from .features import extract_feature_vector
 from .intensity import (
+    DEFAULT_INTENSITY_MODEL_PATH,
+    IntensityRegressor,
     fuse_intensity,
     geometric_intensity,
     probability_intensity,
@@ -40,6 +43,11 @@ def _classifier(model_path: str) -> ExpressionClassifier:
     return ExpressionClassifier(Path(model_path))
 
 
+@lru_cache(maxsize=4)
+def _intensity_model(model_path: str) -> IntensityRegressor:
+    return IntensityRegressor(Path(model_path))
+
+
 def _report(
     callback: Optional[ProgressCallback],
     fraction: float,
@@ -62,6 +70,7 @@ def service_info() -> dict:
         detector = f"unavailable: {exc}"
         predictor = "unavailable"
     model_path = Path(DEFAULT_MODEL_PATH)
+    intensity_path = Path(DEFAULT_INTENSITY_MODEL_PATH)
     return {
         "service": "Speech Mirror classical core",
         "python_requires": "3.10",
@@ -69,6 +78,9 @@ def service_info() -> dict:
         "landmark_predictor": predictor,
         "expression_model": (
             str(model_path) if model_path.is_file() else "not_trained"
+        ),
+        "intensity_model": (
+            str(intensity_path) if intensity_path.is_file() else "not_trained"
         ),
         "intensity_target": "weak sequence-position proxy; not ground-truth intensity",
         "uses_deep_learning": False,
@@ -130,18 +142,43 @@ def analyze_image(
 
     model_path = context.get("model_path") or str(DEFAULT_MODEL_PATH)
     classifier = _classifier(str(model_path))
+    intensity_model_path = (
+        context.get("intensity_model_path")
+        or str(DEFAULT_INTENSITY_MODEL_PATH)
+    )
+    intensity_model = _intensity_model(str(intensity_model_path))
     prediction = None
+    feature_bundle = None
+    intensity_model_result = None
     model_error = None
-    if classifier.available and face is not None and aligned_face is not None:
+    if face is not None and aligned_face is not None:
         _report(progress_callback, 0.68, "提取 HOG、LBP 与几何特征并运行 SVM")
         try:
-            prediction = classifier.predict(
+            feature_bundle = extract_feature_vector(
                 aligned_face,
                 face.landmarks,
-                face_bbox(face.box),
+                face_box=face_bbox(face.box),
             )
         except Exception as exc:
             model_error = str(exc)
+    if classifier.available and feature_bundle is not None:
+        try:
+            prediction = classifier.predict_features(
+                classifier.prepare_feature_vector(feature_bundle)
+            )
+        except Exception as exc:
+            model_error = str(exc)
+    if (
+        intensity_model.available
+        and feature_bundle is not None
+        and face is not None
+    ):
+        try:
+            intensity_model_result = intensity_model.predict(feature_bundle.vector)
+        except Exception as exc:
+            model_error = (
+                f"{model_error}; {exc}" if model_error else str(exc)
+            )
 
     confidence = prediction.confidence if prediction is not None else None
     reliability = assess_reliability(
@@ -160,14 +197,43 @@ def analyze_image(
     if prediction is not None and face is not None:
         probability_value = probability_intensity(prediction.probabilities)
         geometry_value = geometric_intensity(face.landmarks)
+        model_value = (
+            intensity_model_result.value
+            if intensity_model_result is not None
+            else None
+        )
         intensity_parts = {
             "probability": probability_value,
             "geometry": geometry_value,
+            "model": model_value,
+            "forest_std": (
+                intensity_model_result.tree_std
+                if intensity_model_result is not None
+                else None
+            ),
+            "model_confidence": (
+                intensity_model_result.uncertainty
+                if intensity_model_result is not None
+                else None
+            ),
         }
         intensity = fuse_intensity(
             probability=probability_value,
             geometry=geometry_value,
+            model=model_value,
         )
+        if (
+            intensity_model_result is not None
+            and intensity_model_result.uncertainty < 0.35
+        ):
+            reliability["reasons"].append(
+                "随机森林对当前强度估计的分歧较大"
+            )
+            score = max(0.0, float(reliability.get("score", 0.0)) - 0.15)
+            reliability["score"] = round(score, 4)
+            reliability["level"] = (
+                "高" if score >= 0.75 else "中" if score >= 0.45 else "低"
+            )
 
     visuals = {
         "original": image,
@@ -212,6 +278,10 @@ def analyze_image(
                 "loaded" if classifier.available else "not_trained"
             ),
             "model_path": str(model_path),
+            "intensity_model_status": (
+                "loaded" if intensity_model.available else "not_trained"
+            ),
+            "intensity_model_path": str(intensity_model_path),
             "alignment_matrix": matrix,
             "interpolation": interpolation,
             "initial_quality": initial_quality,

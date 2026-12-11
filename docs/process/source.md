@@ -141,12 +141,12 @@ RuntimeError: Unable to open ...\shape_predictor_68_face_landmarks.dat
 - `src/face_pipeline.py`：dlib HOG+SVM 人脸框、dlib 回归树 68 点、Haar 回退；
 - `src/features.py`：HOG、LBP、嘴/眼/眉几何特征；
 - `src/classifier.py`：SVM 训练、保存、概率输出与“不确定”判定；
-- `src/intensity.py`：FACS/序列弱标签、概率和几何强度代理、平滑；
+- `src/intensity.py`：FACS/序列弱标签、概率和几何强度代理、随机森林模型加载、森林不确定度、平滑；
 - `src/reliability.py`：基于可观察信号的高/中/低可靠性门控；
 - `src/temporal.py`：个人基线、低表达和数据不可靠区间；
 - `src/app_service.py`：网页稳定接口和本地视频抽帧。
 
-训练入口 `train/train_classifier.py` 和 `train/train_intensity.py` 已写好。分类实验已实际运行；强度实验尚未运行，所以本文暂时没有 Mean Spearman 数值。
+训练入口 `train/train_classifier.py` 和 `train/train_intensity.py` 均已实际运行。网页核心 `src.app_service` 已实际加载分类和强度两个模型，不再只使用概率与几何经验式。
 
 ## 6. 分类实验与失败排查
 
@@ -175,11 +175,125 @@ RuntimeError: Unable to open ...\shape_predictor_68_face_landmarks.dat
 X has 8118 features, but SVC is expecting 8108 features as input.
 ```
 
-我让分类器读取模型元数据中的 `feature_mode`，按模型要求截取特征后重新运行。首图七类概率最高的是 disgust，置信度 0.24048，但低于 0.40 不确定性阈值，因此界面标签仍是 `uncertain`，不是强行展示正确答案。概率与几何融合得到的弱强度代理值为 0.195006。图像质量“中”、可靠性“中”，证据与门控理由均被保留。
+我让分类器读取模型元数据中的 `feature_mode`，按模型要求截取特征后重新运行。较早的 HOG+几何基线在首图上把 disgust 排为最高类，置信度 0.24048，但低于 0.40 不确定性阈值，因此界面标签仍是 `uncertain`，不是强行展示正确答案。概率与几何融合得到的弱强度代理值为 0.195006。
 
-## 7. 下一步
+在后续验证集分类消融后，保存的模型变为 `HOG+几何 -> SelectKBest(512) -> StandardScaler -> RBF SVM`。用这个模型重新运行首图时，最高类仍是 disgust，置信度约 0.21153；SVM 仍输出 `uncertain`。随机森林估计强度为 0.69745、森林标准差 0.21120，概率、几何与随机森林融合后的强度代理为 0.38585。由于分类置信度和森林一致性都偏低，可靠性最终降到“低”，原因中明确写出“表情分类置信度偏低”和“随机森林对当前强度估计的分歧较大”。
 
-1. 运行 `train/prepare_ckplus.py` 已生成 `data/processed/` 清单和划分；
-2. 运行 `train/train_intensity.py`，按测试受试者序列计算 Mean Spearman；
-3. 针对当前的 0.400 分类测试结果做 HOG 参数、CLAHE/光照归一化和多帧训练的验证集消融；
-4. 再做固定阈值、平滑、个人基线、可靠性门控的对比实验。
+## 7. 弱监督强度实验
+
+我实际运行了：
+
+```powershell
+& .\.venv\python.exe -m train.train_intensity
+```
+
+这次训练使用 256 个训练受试者序列的帧级 HOG+LBP+CK+ 几何特征，模型是 160 棵树的随机森林，max_depth=16，min_samples_leaf=4，随机种子 42。训练和本次测试共提取了约 5000 多帧；在本机约运行 25 分钟。训练阶段观察到进程内存约 280 MB，没有出现内存错误。
+
+测试只包含 12 位测试受试者的 35 个表情序列。实际结果：
+
+| 指标 | 数值 |
+| --- | ---: |
+| 有限 Spearman 序列数 | 35 / 35 |
+| Mean Spearman | 0.6536785651 |
+| Median Spearman | 0.8823529412 |
+| Min Spearman | -1.0 |
+| Max Spearman | 1.0 |
+| Mean pairwise consistency | 0.7830601458 |
+
+我另外读取保存的 35 行结果独立重算平均值，结果与脚本一致。最低值为 -1、最高值为 1，说明只看平均值会隐藏失败序列；后续必须保留最差序列分析。
+
+结果文件：
+
+- `models/intensity_rf.pkl`
+- `experiments/results/intensity/intensity_metrics.json`
+- `experiments/results/intensity/sequence_metrics.csv`
+- `experiments/results/intensity/intensity_summary.json`
+
+强度真值仍然是序列位置弱标签，不是人工连续强度标注，也不是真实心理紧张度。`Metrics` 中的相关只能解释为对弱代理目标的排序一致性。
+
+## 8. 网页双模型验证
+
+我将刚训练的随机森林接入 `src.app_service`。现在单图返回：
+
+- 七类 SVM 概率及其和；
+- 随机森林强度值；
+- 160 棵树之间的标准差；
+- 概率、几何、随机森林三个分量；
+- 强度模型是否加载；
+- 质量与综合可靠性。
+
+通过现有 `web/core_adapter.py` 调用首图，结果为：
+
+```text
+core=True
+label=uncertain
+confidence=0.21152787
+intensity=0.38585
+probabilities sum≈1.0
+classifier_status=loaded
+intensity_model_status=loaded
+face_box shape=(490, 640, 3)
+landmarks shape=(490, 640, 3)
+aligned_face shape=(160, 160, 3)
+```
+
+新增的 `tests/test_model_contract.py` 会检查概率和、强度范围、三个视觉数组和两个模型加载状态。当前共 6 项测试通过。
+
+## 9. 分类继续尝试与结果
+
+在验证集范围内，我比较了 HOG、HOG+几何、完整特征，以及 standardize、L2 normalize、PCA、SelectKBest、线性/RBF 等变体。测试脚本是 `experiments/evaluate_classifier_variants.py`。
+
+验证集上最好的是 HOG+几何、SelectKBest(512)、StandardScaler、RBF SVM：
+
+- 验证 Accuracy：0.5277778；
+- 验证 Macro-F1：0.4323308；
+- 原验证基线：Accuracy 0.4444444、Macro-F1 0.3518377。
+
+按预先确定的验证集选择规则，我把它在训练+验证集上重训，然后只做一次测试。最终测试结果：
+
+- Accuracy：0.4000；
+- Macro-F1：0.2456114；
+- 支持数：35。
+
+这比原来的测试 Macro-F1 0.2504638 略低，因此我不能声称分类指标已经提升。验证集提升没有泛化到测试集，可能是受试者身份、类别不平衡和小样本共同造成的。结果保存在 `experiments/results/classifier_improvement/classifier_improvement.json`，并且没有根据测试集结果反向挑选模型。
+
+SelectKBest 运行时还报告：
+
+```text
+UserWarning: Features [8107] are constant.
+RuntimeWarning: invalid value encountered in divide
+```
+
+对应的是几何特征中的 `geometry_available` 常数列。它没有导致训练失败，但说明后续应直接去掉这一标志列；本次没有为了消除警告而修改已经评价过的测试结果。
+
+## 10. 时序最小消融
+
+我用 35 个 CK+ 测试序列的弱强度目标做了最小消融。这里的低状态 F1 是帧级代理指标，不是自录演讲视频上的事件 F1。
+
+固定阈值为 0.25，平滑窗口为 5 帧，个人基线取每条序列前 20% 的强度中位数，森林置信度阈值为 0.35：
+
+| 方法 | 有限 ρ 序列 | Mean Spearman | Median Spearman | 低状态 F1 | 平均状态切换 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 固定原始预测 | 35 | 0.5452 | 0.7144 | 0.1765 | 1.5143 |
+| 固定阈值+平滑 | 35 | 0.6537 | 0.8824 | 0.1410 | 0.3714 |
+| 个人基线 | 35 | 0.7009 | 0.9100 | 0.6276 | 0.7429 |
+| 个人基线+可靠性门控 | 18 | 0.5028 | 0.8113 | 0.4670 | 0.2857 |
+
+平滑显著减少状态切换，但低状态 F1 反而下降；个人基线对排序和低状态判定都有改善；可靠性门控进一步减少切换，但大量曲线被保持为常数，Spearman 只有 18 条可定义，不能把 18 条的平均值与 35 条的方法直接等同比较。
+
+运行过程中出现了真实警告：
+
+```text
+ConstantInputWarning: An input array is constant; the correlation coefficient is not defined.
+```
+
+我没有把常数曲线的 ρ 填成 0 或 1，而是保留未定义状态并保存有效条数。结果在 `experiments/results/temporal_ablation/`。
+
+## 11. 下一步
+
+1. 对分类低结果补充 CLAHE/光照归一化、多帧训练和 HOG 参数消融，全部只在验证集选择；
+2. 采集自录演讲视频并人工标注可见事件，才能计算真正的事件 Precision/Recall/F1；
+3. 用真实视频检查个人基线的 20～30 秒校准、可靠性门控和恢复时间；
+4. 在报告中明确区分 CK+ 弱代理、序列指标和演讲事件指标。
+
+需要特别说明的误差来源是：CK+ 分类和强度实验使用了数据集提供的 68 点标注做对齐，而网页运行时使用 dlib 预测的 68 点。实验指标不能直接等同于真实图片的在线精度。当前首图已用 dlib 点完整跑通，但还需要在生活场景图片和自录视频上单独评估这个域差异。

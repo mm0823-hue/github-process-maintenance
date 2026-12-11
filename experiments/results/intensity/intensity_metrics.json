@@ -1,0 +1,253 @@
+{
+  "mean_spearman": 0.6536785651079103,
+  "sequence_count": 35,
+  "mean_pairwise_consistency": 0.7830601457889851,
+  "target": "weak sequence-position proxy, not measured AU intensity",
+  "sequences": [
+    {
+      "subject": "S010",
+      "sequence": "002",
+      "emotion": "surprise",
+      "spearman": 0.9164835164835166,
+      "pairwise_consistency": 0.9010989010989011
+    },
+    {
+      "subject": "S010",
+      "sequence": "004",
+      "emotion": "anger",
+      "spearman": -0.18070175438596495,
+      "pairwise_consistency": 0.43859649122807015
+    },
+    {
+      "subject": "S010",
+      "sequence": "006",
+      "emotion": "happy",
+      "spearman": 0.9857142857142854,
+      "pairwise_consistency": 0.9714285714285714
+    },
+    {
+      "subject": "S029",
+      "sequence": "001",
+      "emotion": "anger",
+      "spearman": -0.7491228070175439,
+      "pairwise_consistency": 0.23976608187134502
+    },
+    {
+      "subject": "S034",
+      "sequence": "001",
+      "emotion": "surprise",
+      "spearman": 0.9980295566502461,
+      "pairwise_consistency": 0.9926108374384236
+    },
+    {
+      "subject": "S034",
+      "sequence": "003",
+      "emotion": "anger",
+      "spearman": 0.9597069597069596,
+      "pairwise_consistency": 0.9373219373219374
+    },
+    {
+      "subject": "S034",
+      "sequence": "005",
+      "emotion": "happy",
+      "spearman": 0.9151515151515152,
+      "pairwise_consistency": 0.9111111111111111
+    },
+    {
+      "subject": "S055",
+      "sequence": "001",
+      "emotion": "surprise",
+      "spearman": 0.9790209790209792,
+      "pairwise_consistency": 0.9696969696969697
+    },
+    {
+      "subject": "S055",
+      "sequence": "003",
+      "emotion": "disgust",
+      "spearman": 0.7333333333333334,
+      "pairwise_consistency": 0.7777777777777778
+    },
+    {
+      "subject": "S055",
+      "sequence": "004",
+      "emotion": "anger",
+      "spearman": 0.5692391899288451,
+      "pairwise_consistency": 0.656084656084656
+    },
+    {
+      "subject": "S055",
+      "sequence": "005",
+      "emotion": "happy",
+      "spearman": 0.8458498023715414,
+      "pairwise_consistency": 0.8404040404040404
+    },
+    {
+      "subject": "S055",
+      "sequence": "006",
+      "emotion": "fear",
+      "spearman": 1.0,
+      "pairwise_consistency": 1.0
+    },
+    {
+      "subject": "S060",
+      "sequence": "002",
+      "emotion": "happy",
+      "spearman": 0.7347008547008547,
+      "pairwise_consistency": 0.7938461538461539
+    },
+    {
+      "subject": "S060",
+      "sequence": "003",
+      "emotion": "surprise",
+      "spearman": 0.8823529411764706,
+      "pairwise_consistency": 0.8954248366013072
+    },
+    {
+      "subject": "S060",
+      "sequence": "005",
+      "emotion": "disgust",
+      "spearman": 0.8935064935064935,
+      "pairwise_consistency": 0.8666666666666667
+    },
+    {
+      "subject": "S066",
+      "sequence": "002",
+      "emotion": "surprise",
+      "spearman": 0.8723884810841334,
+      "pairwise_consistency": 0.8614718614718615
+    },
+    {
+      "subject": "S066",
+      "sequence": "003",
+      "emotion": "happy",
+      "spearman": 0.9930069930069931,
+      "pairwise_consistency": 0.9848484848484849
+    },
+    {
+      "subject": "S066",
+      "sequence": "004",
+      "emotion": "sad",
+      "spearman": -0.9999999999999999,
+      "pairwise_consistency": 0.0
+    },
+    {
+      "subject": "S066",
+      "sequence": "005",
+      "emotion": "anger",
+      "spearman": 0.9636363636363637,
+      "pairwise_consistency": 0.9454545454545454
+    },
+    {
+      "subject": "S071",
+      "sequence": "001",
+      "emotion": "surprise",
+      "spearman": 1.0,
+      "pairwise_consistency": 1.0
+    },
+    {
+      "subject": "S071",
+      "sequence": "002",
+      "emotion": "sad",
+      "spearman": -0.004511278195488721,
+      "pairwise_consistency": 0.4631578947368421
+    },
+    {
+      "subject": "S071",
+      "sequence": "004",
+      "emotion": "anger",
+      "spearman": -0.9934318555008209,
+      "pairwise_consistency": 0.023809523809523808
+    },
+    {
+      "subject": "S071",
+      "sequence": "005",
+      "emotion": "happy",
+      "spearman": 0.9233766233766234,
+      "pairwise_consistency": 0.8904761904761904
+    },
+    {
+      "subject": "S071",
+      "sequence": "006",
+      "emotion": "disgust",
+      "spearman": 0.9692307692307693,
+      "pairwise_consistency": 0.9560439560439561
+    },
+    {
+      "subject": "S081",
+      "sequence": "001",
+      "emotion": "surprise",
+      "spearman": 0.9105263157894736,
+      "pairwise_consistency": 0.9005847953216374
+    },
+    {
+      "subject": "S081",
+      "sequence": "002",
+      "emotion": "sad",
+      "spearman": 0.7686956521739129,
+      "pairwise_consistency": 0.7971014492753623
+    },
+    {
+      "subject": "S081",
+      "sequence": "008",
+      "emotion": "disgust",
+      "spearman": 0.7818181818181819,
+      "pairwise_consistency": 0.8181818181818182
+    },
+    {
+      "subject": "S112",
+      "sequence": "005",
+      "emotion": "anger",
+      "spearman": 0.752450980392157,
+      "pairwise_consistency": 0.7867647058823529
+    },
+    {
+      "subject": "S132",
+      "sequence": "002",
+      "emotion": "sad",
+      "spearman": 0.8534571723426212,
+      "pairwise_consistency": 0.8562091503267973
+    },
+    {
+      "subject": "S132",
+      "sequence": "003",
+      "emotion": "fear",
+      "spearman": 0.900197628458498,
+      "pairwise_consistency": 0.8893280632411067
+    },
+    {
+      "subject": "S132",
+      "sequence": "005",
+      "emotion": "disgust",
+      "spearman": 0.3852941176470588,
+      "pairwise_consistency": 0.5833333333333334
+    },
+    {
+      "subject": "S132",
+      "sequence": "006",
+      "emotion": "happy",
+      "spearman": 0.9150197628458498,
+      "pairwise_consistency": 0.8932806324110671
+    },
+    {
+      "subject": "S132",
+      "sequence": "008",
+      "emotion": "surprise",
+      "spearman": 0.8303030303030302,
+      "pairwise_consistency": 0.8444444444444444
+    },
+    {
+      "subject": "S156",
+      "sequence": "002",
+      "emotion": "contempt",
+      "spearman": 0.5922077922077922,
+      "pairwise_consistency": 0.7571428571428571
+    },
+    {
+      "subject": "S157",
+      "sequence": "002",
+      "emotion": "contempt",
+      "spearman": 0.9818181818181818,
+      "pairwise_consistency": 0.9636363636363636
+    }
+  ]
+}

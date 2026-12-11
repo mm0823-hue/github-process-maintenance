@@ -1,0 +1,39 @@
+{
+  "scope": "CK+ weak-position proxy only; low-state F1 is frame-level and is not speech-event F1",
+  "threshold": 0.25,
+  "smooth_window": 5,
+  "baseline_fraction": 0.2,
+  "forest_confidence_floor": 0.35,
+  "sequence_count": 35,
+  "mean_reliable_frame_ratio": 0.13994255697977698,
+  "variants": {
+    "fixed_raw": {
+      "finite_spearman_count": 35,
+      "mean_spearman": 0.5452201008227491,
+      "median_spearman": 0.7144268774703557,
+      "mean_low_state_f1": 0.17653061224489797,
+      "mean_state_switches": 1.5142857142857142
+    },
+    "fixed_smoothed": {
+      "finite_spearman_count": 35,
+      "mean_spearman": 0.6536785651079103,
+      "median_spearman": 0.8823529411764706,
+      "mean_low_state_f1": 0.140976800976801,
+      "mean_state_switches": 0.37142857142857144
+    },
+    "personal_baseline": {
+      "finite_spearman_count": 35,
+      "mean_spearman": 0.7009080926319066,
+      "median_spearman": 0.9100483543920962,
+      "mean_low_state_f1": 0.6276316141131633,
+      "mean_state_switches": 0.7428571428571429
+    },
+    "baseline_reliability_gated": {
+      "finite_spearman_count": 18,
+      "mean_spearman": 0.5028277274326469,
+      "median_spearman": 0.8113120062060524,
+      "mean_low_state_f1": 0.46700619092883583,
+      "mean_state_switches": 0.2857142857142857
+    }
+  }
+}

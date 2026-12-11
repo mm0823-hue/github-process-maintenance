@@ -110,6 +110,12 @@ class ExpressionClassifier:
             landmarks,
             face_box=face_box,
         )
+        return self.predict_features(
+            self.prepare_feature_vector(bundle)
+        )
+
+    def prepare_feature_vector(self, bundle) -> np.ndarray:
+        """Select the feature subset recorded by the loaded model."""
         vector = bundle.vector
         if self.feature_mode == "hog":
             vector = vector[: bundle.hog_length]
@@ -123,7 +129,7 @@ class ExpressionClassifier:
             )
         elif self.feature_mode != "all":
             raise ValueError(f"未知特征模式：{self.feature_mode}")
-        return self.predict_features(vector)
+        return np.asarray(vector, dtype=np.float32)
 
     def predict_features(
         self,

@@ -1,0 +1,25 @@
+{
+  "sequence_count": 35,
+  "finite_spearman_count": 35,
+  "mean_spearman": 0.6536785651079104,
+  "median_spearman": 0.8823529411764706,
+  "min_spearman": -0.9999999999999999,
+  "max_spearman": 1.0,
+  "mean_pairwise_consistency": 0.783060145788985,
+  "test_subjects": [
+    "S010",
+    "S029",
+    "S034",
+    "S055",
+    "S060",
+    "S066",
+    "S071",
+    "S081",
+    "S112",
+    "S132",
+    "S156",
+    "S157"
+  ],
+  "target": "weak sequence-position proxy, not measured AU intensity",
+  "verification": "recomputed from every saved test-sequence row"
+}

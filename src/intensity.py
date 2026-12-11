@@ -2,9 +2,72 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Iterable, List, Mapping, Optional, Sequence
 
+import joblib
 import numpy as np
+
+from .constants import PROJECT_ROOT
+
+DEFAULT_INTENSITY_MODEL_PATH = PROJECT_ROOT / "models" / "intensity_rf.pkl"
+
+
+@dataclass(frozen=True)
+class IntensityModelResult:
+    value: float
+    uncertainty: float
+    tree_std: float
+
+
+class IntensityRegressor:
+    """Load the CK+ weak-intensity random forest and its feature contract."""
+
+    def __init__(self, model_path: Optional[Path] = DEFAULT_INTENSITY_MODEL_PATH):
+        self.model_path = Path(model_path) if model_path else None
+        self.estimator = None
+        self.features: Optional[str] = None
+        self.weak_label: Optional[str] = None
+        if self.model_path and self.model_path.is_file():
+            self.load(self.model_path)
+
+    @property
+    def available(self) -> bool:
+        return self.estimator is not None
+
+    def load(self, path: Optional[Path] = None) -> "IntensityRegressor":
+        use_path = Path(path) if path else self.model_path
+        if use_path is None or not use_path.is_file():
+            raise FileNotFoundError(f"强度模型不存在：{use_path}")
+        payload = joblib.load(use_path)
+        if isinstance(payload, Mapping):
+            self.estimator = payload["estimator"]
+            self.features = payload.get("features")
+            self.weak_label = payload.get("weak_label")
+        else:
+            self.estimator = payload
+        self.model_path = use_path
+        return self
+
+    def predict(self, feature_vector: np.ndarray) -> IntensityModelResult:
+        if self.estimator is None:
+            raise RuntimeError("强度模型尚未加载")
+        vector = np.asarray(feature_vector, dtype=np.float32).reshape(1, -1)
+        expected = getattr(self.estimator, "n_features_in_", vector.shape[1])
+        if vector.shape[1] != expected:
+            raise ValueError(
+                f"强度特征维度为 {vector.shape[1]}，模型要求 {expected}"
+            )
+        tree_predictions = np.asarray(
+            [tree.predict(vector)[0] for tree in self.estimator.estimators_],
+            dtype=np.float64,
+        )
+        value = float(np.clip(tree_predictions.mean(), 0.0, 1.0))
+        tree_std = float(tree_predictions.std())
+        # Map forest disagreement to a simple [0, 1] confidence score.
+        uncertainty = float(np.clip(1.0 - 4.0 * tree_std, 0.0, 1.0))
+        return IntensityModelResult(value, uncertainty, tree_std)
 
 
 def sequence_position_weak_label(
