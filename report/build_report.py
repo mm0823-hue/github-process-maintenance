@@ -33,12 +33,22 @@ SOURCE_MD = REPORT_DIR / "实验报告_初稿.md"
 OUTPUT_DOCX = REPORT_DIR / "实验报告_初稿.docx"
 EMOTION_ZIP = ROOT / "CK+" / "data" / "Emotion_labels.zip"
 FIRST_IMAGE_DIR = ROOT / "experiments" / "results" / "first_ckplus_image"
-CLASSIFIER_TUNING = (
+CLASSIFIER_METRICS = (
     ROOT
     / "experiments"
     / "results"
-    / "classifier_tuning"
-    / "tuning_metrics.json"
+    / "classifier"
+    / "current_model_metrics.json"
+)
+INTENSITY_SEQUENCE_CSV = (
+    ROOT / "experiments" / "results" / "intensity" / "sequence_metrics.csv"
+)
+TEMPORAL_ABLATION_JSON = (
+    ROOT
+    / "experiments"
+    / "results"
+    / "temporal_ablation"
+    / "temporal_ablation.json"
 )
 
 BLACK = "000000"
@@ -431,8 +441,10 @@ def _generate_first_image_figure(path: Path):
 
 
 def _generate_confusion_figure(path: Path):
-    with CLASSIFIER_TUNING.open(encoding="utf-8") as handle:
+    with CLASSIFIER_METRICS.open(encoding="utf-8") as handle:
         payload = json.load(handle)
+    if "test" in payload:
+        payload = payload["test"]
     labels_en = payload["labels"]
     labels_zh = {
         "anger": "愤怒",
@@ -514,9 +526,175 @@ def _generate_confusion_figure(path: Path):
     )
     draw.text(
         (left, grid_bottom + 45),
-        "Accuracy 0.4000  ·  Macro-F1 0.2505  ·  35 个测试序列",
+        "Accuracy 0.4000  ·  Macro-F1 0.2456  ·  35 个测试序列",
         font=_font(30, bold=True),
         fill="#111111",
+    )
+    canvas.save(path, dpi=(300, 300))
+
+
+def _generate_intensity_distribution(path: Path):
+    with INTENSITY_SEQUENCE_CSV.open(encoding="utf-8-sig", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    rows.sort(key=lambda row: float(row["spearman"]))
+    values = [float(row["spearman"]) for row in rows]
+    mean_value = sum(values) / len(values)
+    median_value = 0.8823529411764706
+
+    canvas = Image.new("RGB", (1900, 1080), "white")
+    draw = ImageDraw.Draw(canvas)
+    left, right, top, bottom = 190, 60, 170, 170
+    plot_left, plot_right = left, 1840
+    plot_top, plot_bottom = top, 910
+    zero_y = (plot_top + plot_bottom) / 2
+
+    def value_y(value: float) -> float:
+        return plot_top + (1.0 - value) / 2.0 * (plot_bottom - plot_top)
+
+    for tick in (-1.0, -0.5, 0.0, 0.5, 1.0):
+        y = value_y(tick)
+        draw.line([(plot_left, y), (plot_right, y)], fill="#D6DCE2", width=2)
+        draw.text(
+            (plot_left - 24, y),
+            f"{tick:.1f}",
+            font=_font(24),
+            fill="#444444",
+            anchor="rm",
+        )
+
+    slot = (plot_right - plot_left) / len(rows)
+    bar_width = slot * 0.62
+    for index, (row, value) in enumerate(zip(rows, values)):
+        center = plot_left + slot * (index + 0.5)
+        y = value_y(value)
+        color = "#C95F5F" if value < 0 else "#4F7398"
+        draw.rounded_rectangle(
+            [center - bar_width / 2, min(y, zero_y), center + bar_width / 2, max(y, zero_y)],
+            radius=4,
+            fill=color,
+        )
+
+    for stat_value, label, color in (
+        (mean_value, "Mean", "#234E70"),
+        (median_value, "Median", "#8B6B35"),
+    ):
+        y = value_y(stat_value)
+        for x in range(plot_left, plot_right, 26):
+            draw.line([(x, y), (min(x + 13, plot_right), y)], fill=color, width=3)
+        draw.text(
+            (plot_right - 10, y - 12),
+            f"{label} {stat_value:.5f}",
+            font=_font(24, bold=True),
+            fill=color,
+            anchor="rb",
+        )
+
+    draw.line([(plot_left, zero_y), (plot_right, zero_y)], fill="#69747E", width=3)
+    draw.text(
+        (55, (plot_top + plot_bottom) / 2),
+        "Spearman ρ",
+        font=_font(28, bold=True),
+        fill="#111111",
+        anchor="lm",
+    )
+    worst = rows[:3]
+    worst_text = "最低三条：" + "   ".join(
+        f"{row['subject']}/{row['sequence']} {float(row['spearman']):.3f}"
+        for row in worst
+    )
+    draw.text(
+        (plot_left, 960),
+        worst_text,
+        font=_font(24),
+        fill="#7A3030",
+    )
+    draw.text(
+        (plot_left, 1005),
+        "35 / 35 条序列的相关系数有限；柱按 Spearman 从低到高排序",
+        font=_font(23),
+        fill="#555555",
+    )
+    canvas.save(path, dpi=(300, 300))
+
+
+def _generate_temporal_ablation_chart(path: Path):
+    with TEMPORAL_ABLATION_JSON.open(encoding="utf-8") as handle:
+        payload = json.load(handle)
+    order = [
+        ("fixed_raw", "固定原始预测"),
+        ("fixed_smoothed", "固定阈值\n+平滑"),
+        ("personal_baseline", "个人基线"),
+        ("baseline_reliability_gated", "个人基线\n+可靠性门控"),
+    ]
+    variants = payload["variants"]
+
+    canvas = Image.new("RGB", (1900, 850), "white")
+    draw = ImageDraw.Draw(canvas)
+    left, right, top, bottom = 180, 80, 120, 110
+    plot_left, plot_right = left, 1820
+    plot_top, plot_bottom = top, 600
+
+    for tick in (0.0, 0.2, 0.4, 0.6, 0.8, 1.0):
+        y = plot_bottom - tick * (plot_bottom - plot_top)
+        draw.line([(plot_left, y), (plot_right, y)], fill="#D9DEE4", width=2)
+        draw.text(
+            (plot_left - 22, y),
+            f"{tick:.1f}",
+            font=_font(23),
+            fill="#444444",
+            anchor="rm",
+        )
+
+    slot = (plot_right - plot_left) / len(order)
+    bar_width = slot * 0.23
+    for index, (key, label) in enumerate(order):
+        item = variants[key]
+        center = plot_left + slot * (index + 0.5)
+        for offset, value, color in (
+            (-bar_width * 0.58, item["mean_spearman"], "#496E96"),
+            (bar_width * 0.58, item["mean_low_state_f1"], "#C58A43"),
+        ):
+            x1 = center + offset - bar_width / 2
+            x2 = center + offset + bar_width / 2
+            y = plot_bottom - float(value) * (plot_bottom - plot_top)
+            draw.rounded_rectangle(
+                [x1, y, x2, plot_bottom],
+                radius=5,
+                fill=color,
+            )
+            draw.text(
+                (center + offset, y - 12),
+                f"{float(value):.3f}",
+                font=_font(22, bold=True),
+                fill="#111111",
+                anchor="mb",
+            )
+        draw.multiline_text(
+            (center, plot_bottom + 24),
+            label,
+            font=_font(24),
+            fill="#111111",
+            anchor="ma",
+            align="center",
+            spacing=5,
+        )
+        draw.text(
+            (center, plot_bottom + 98),
+            f"有限 n={item['finite_spearman_count']}",
+            font=_font(21),
+            fill="#555555",
+            anchor="ma",
+        )
+
+    draw.rectangle([1330, 48, 1360, 78], fill="#496E96")
+    draw.text((1375, 63), "Mean Spearman", font=_font(24), fill="#111111", anchor="lm")
+    draw.rectangle([1610, 48, 1640, 78], fill="#C58A43")
+    draw.text((1655, 63), "低状态 F1 代理", font=_font(24), fill="#111111", anchor="lm")
+    draw.text(
+        (left, 805),
+        "低状态 F1 是 CK+ 帧级弱标签代理，不是真实演讲事件 F1",
+        font=_font(23),
+        fill="#555555",
     )
     canvas.save(path, dpi=(300, 300))
 
@@ -527,15 +705,21 @@ def _ensure_assets():
     counts = ASSET_DIR / "ckplus_emotion_counts.png"
     first_image = ASSET_DIR / "first_ckplus_pipeline.png"
     confusion = ASSET_DIR / "classifier_confusion_matrix.png"
+    intensity = ASSET_DIR / "intensity_spearman_distribution.png"
+    temporal = ASSET_DIR / "temporal_ablation.png"
     _generate_flowchart(flow)
     _generate_ckplus_chart(counts)
     _generate_first_image_figure(first_image)
     _generate_confusion_figure(confusion)
+    _generate_intensity_distribution(intensity)
+    _generate_temporal_ablation_chart(temporal)
     return {
         "flow": flow,
         "ckplus": counts,
         "first_ckplus": first_image,
         "confusion": confusion,
+        "intensity_spearman": intensity,
+        "temporal_ablation": temporal,
     }
 
 
@@ -785,8 +969,22 @@ def _build_document(assets: dict[str, Path]):
                 _add_figure(
                     document,
                     assets["confusion"],
-                    "图 4  按受试者划分的七类测试混淆矩阵",
+                    "图 4  第二轮模型的七类测试混淆矩阵",
                     5.45,
+                )
+            elif name == "intensity_spearman":
+                _add_figure(
+                    document,
+                    assets["intensity_spearman"],
+                    "图 5  35 条测试序列的弱强度 Spearman 分布",
+                    6.35,
+                )
+            elif name == "temporal_ablation":
+                _add_figure(
+                    document,
+                    assets["temporal_ablation"],
+                    "图 6  四种时序处理策略的 CK+ 弱标签代理比较",
+                    5.60,
                 )
             index += 1
             continue
