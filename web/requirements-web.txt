@@ -1,6 +1,8 @@
-# Python 3.10 environment
+# Web-only additions for the existing Python 3.10 core environment.
+# Merge these pins with the core requirements instead of replacing them.
+# The core owns NumPy, SciPy, scikit-learn and OpenCV:
+#   opencv-python-headless==4.9.0.80
+# Do not install opencv-python alongside the headless package.
 streamlit>=1.50,<2
-numpy>=1.23,<3
 pandas>=1.5,<3
-opencv-python>=4.8,<5
 Pillow>=9.5,<12

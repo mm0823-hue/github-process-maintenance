@@ -170,14 +170,24 @@ def scan_result_files() -> List[Path]:
     if not RESULTS_DIR.is_dir():
         return []
     extensions = {".json", ".csv", ".md"}
+    preferred = {
+        "classifier_metrics.json": 0,
+        "intensity_metrics.json": 1,
+        "ablation.csv": 2,
+        "confusion_matrix.csv": 3,
+        "tuning_metrics.json": 4,
+    }
     return sorted(
         (
             path
             for path in RESULTS_DIR.rglob("*")
             if path.is_file() and path.suffix.lower() in extensions
         ),
-        key=lambda path: path.stat().st_mtime,
-        reverse=True,
+        key=lambda path: (
+            preferred.get(path.name.lower(), 10),
+            -path.stat().st_mtime,
+            str(path).lower(),
+        ),
     )
 
 

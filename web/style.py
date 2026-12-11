@@ -198,6 +198,24 @@ div[data-testid="stFileUploader"] {
   border-radius: 11px;
   font-weight: 650;
 }
+.stButton > button[kind="primary"] {
+  border: 0;
+  background: linear-gradient(120deg, #2457d6 0%, #0f8b8d 100%);
+  box-shadow: 0 8px 22px rgba(31, 88, 157, .18);
+}
+.stButton > button[kind="primary"]:hover {
+  border: 0;
+  background: linear-gradient(120deg, #1e4bbd 0%, #0b7779 100%);
+}
+[data-testid="stFileUploaderDropzone"] button {
+  border-color: rgba(36, 87, 214, .25);
+  color: #2457d6;
+}
+[data-testid="stSidebar"] code {
+  font-size: .68rem;
+  white-space: normal;
+  word-break: break-word;
+}
 @media (max-width: 700px) {
   .sm-hero { padding: 1.55rem 1.25rem; border-radius: 20px; }
   .block-container { padding-left: 1rem; padding-right: 1rem; }

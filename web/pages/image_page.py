@@ -104,7 +104,7 @@ def _render_ckplus_picker() -> None:
         ],
     )
     with columns[3]:
-        st.metric("图像尺寸", "640×490 / 480", "CK+ 原始规格")
+        st.metric("图像尺寸", "640×490", "CK+ 原始规格")
     st.caption(
         f"当前序列共 {len(frame_names)} 帧；本次选择第 {frame_number} 帧。"
         f" 文件：{frame_name or '未找到'}"
@@ -154,7 +154,7 @@ def _render_upload_picker() -> None:
     _set_image_input(
         image,
         {
-            "来源": "本地图片上传",
+            "来源": "本地上传图片",
             "文件名": uploaded.name,
             "文件大小": f"{len(content) / 1024:.1f} KB",
             "尺寸": f"{image.shape[1]}×{image.shape[0]}",
@@ -184,7 +184,7 @@ def _render_camera_picker() -> None:
     _set_image_input(
         image,
         {
-            "来源": "本地摄像头拍照",
+            "来源": "摄像头拍照",
             "文件大小": f"{len(content) / 1024:.1f} KB",
             "尺寸": f"{image.shape[1]}×{image.shape[0]}",
         },

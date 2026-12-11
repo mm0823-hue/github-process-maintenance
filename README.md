@@ -6,13 +6,24 @@
 
 ## 当前状态
 
-截至 2026-12-11，项目已完成选题和一周执行方案，并在本地初始化 Git 仓库。源代码、训练结果、网页、实验报告和 Demo 视频仍在并行开发中；当前 README 会随着这些模块完成而更新。
+截至 2026-12-11，项目已经形成可运行的 CK+ 传统图像处理管线、HOG + SVM 分类基线、随机森林弱强度模型、最小个人基线消融、Streamlit 网页和实验报告初稿。真实自拍图片、个人演讲视频和最终 Demo 视频仍需后续采集与验收。
 
 - 选题：选题一“演讲之镜”
 - 主方法：传统图像处理、HOG 特征和 SVM 分类
 - 辅助模块：MediaPipe 或 dlib 等现成人脸检测与关键点模型
 - 目标输入：CK+ 图片、生活场景图片、本地上传图片/视频、摄像头图片或流式输入
 - 目标输出：人脸框、关键点、类别、置信度、强度、强度评价、个人基线与演讲时间轴
+
+已实际完成的阶段结果：
+
+- CK+ 全量解析：123 位受试者、593 个序列、10708 张图像、327 个七类表情序列。
+- 受试者隔离划分：训练/验证/测试为 94/12/12 位受试者，对应 256/36/35 个表情序列。
+- 表情分类测试：Accuracy 0.4000、Macro-F1 0.2505；当前作为偏低基线保留。
+- 弱监督强度测试：35 个序列 Mean Spearman 0.65368。
+- 网页已接通分类和强度模型，并通过 CK+、本地上传、视频上传和浏览器虚拟摄像头路径联调。
+- 实验报告 DOCX 已完成真实分类结果、首图失败案例和混淆矩阵版式检查。
+
+尚未完成：真实生活照片准确性、本人 30～60 秒演讲视频事件评价、最终 Demo 录像、GitHub 远程推送和最终提交包。
 
 ## 课程要求
 
@@ -53,7 +64,46 @@ CK+ 原始数据只保存在本地 `CK+/data/`，不提交到 GitHub。该目录
 
 ## 复现与启动
 
-环境安装、CK+ 放置方式、训练命令、实验命令和网页启动命令将在对应模块完成并通过验证后写入本节。当前不从计划文本推测实际命令，也不把未运行成功的命令写成可复现步骤。
+建议使用 Python 3.10。当前机器的项目环境位于 `.venv/`，Windows 下解释器为：
+
+```powershell
+.\.venv\python.exe
+```
+
+安装依赖：
+
+```powershell
+.\.venv\python.exe -m pip install -r requirements.txt
+```
+
+CK+ 数据压缩包放在 `CK+/data/extended-cohn-kanade-images.zip`。程序和网页直接读取该压缩包，不需要解压到仓库。
+
+生成固定数据清单和受试者划分：
+
+```powershell
+.\.venv\python.exe train\prepare_ckplus.py
+```
+
+训练分类与强度模型：
+
+```powershell
+.\.venv\python.exe train\train_classifier.py
+.\.venv\python.exe train\train_intensity.py
+```
+
+运行测试：
+
+```powershell
+.\.venv\python.exe -m pytest -q
+```
+
+启动网页：
+
+```powershell
+.\.venv\python.exe -m streamlit run app.py
+```
+
+如果使用标准 `venv` 创建的独立环境，解释器通常位于 `.\.venv\Scripts\python.exe`，将上面命令中的路径替换即可。
 
 ## 外部组件与工作边界
 

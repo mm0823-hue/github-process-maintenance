@@ -103,13 +103,42 @@ def _render_mapping(payload: Dict[str, Any]) -> None:
     if confusion is not None:
         st.markdown("**混淆矩阵**")
         try:
-            st.dataframe(pd.DataFrame(confusion), width="stretch")
+            matrix = pd.DataFrame(confusion)
+            labels = _find_first(payload, ("labels", "class_names"))
+            if (
+                isinstance(labels, list)
+                and len(labels) == len(matrix)
+                and len(labels) == len(matrix.columns)
+            ):
+                matrix.index = labels
+                matrix.columns = labels
+            st.dataframe(matrix, width="stretch")
             rendered = True
         except Exception:
             st.code(str(confusion))
 
+    report = _find_first(payload, ("classification_report",))
+    if report and isinstance(report, dict):
+        st.markdown("**分类报告**")
+        rows = []
+        for label, values in report.items():
+            if not isinstance(values, dict):
+                continue
+            rows.append(
+                {
+                    "类别": label,
+                    "Precision": values.get("precision"),
+                    "Recall": values.get("recall"),
+                    "F1": values.get("f1-score"),
+                    "Support": values.get("support"),
+                }
+            )
+        if rows:
+            st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
+            rendered = True
+
     per_class = _find_first(payload, ("per_class", "per_class_recall", "recall"))
-    if per_class and isinstance(per_class, dict):
+    if per_class and isinstance(per_class, dict) and not report:
         st.markdown("**各类别 Recall**")
         st.dataframe(
             pd.DataFrame(
