@@ -171,11 +171,14 @@ def scan_result_files() -> List[Path]:
         return []
     extensions = {".json", ".csv", ".md"}
     preferred = {
-        "classifier_metrics.json": 0,
-        "intensity_metrics.json": 1,
-        "ablation.csv": 2,
-        "confusion_matrix.csv": 3,
-        "tuning_metrics.json": 4,
+        "current_model_metrics.json": 0,
+        "classifier_metrics.json": 1,
+        "intensity_summary.json": 2,
+        "intensity_metrics.json": 3,
+        "temporal_ablation.json": 4,
+        "ablation.csv": 5,
+        "confusion_matrix.csv": 6,
+        "tuning_metrics.json": 7,
     }
     return sorted(
         (

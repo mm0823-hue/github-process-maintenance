@@ -60,7 +60,17 @@ def analyze_video(
       "surprise": <0..1>
     }
   },
-  "intensity": <0..1>,
+  "intensity": {
+    "value": <融合强度 0..1>,
+    "parts": {
+      "probability": <分类概率强度>,
+      "geometry": <关键点几何强度>,
+      "model": <随机森林强度>,
+      "forest_std": <随机森林树间标准差>,
+      "model_confidence": <森林一致度>
+    },
+    "target_type": "weak proxy"
+  },
   "quality": {
     "brightness": <数值>,
     "laplacian_var": <数值>,
@@ -79,7 +89,7 @@ def analyze_video(
 }
 ```
 
-兼容说明：网页可读取顶层 `label`、`confidence`、`probabilities`、`aligned_face` 等旧键，但新实现应优先使用上述结构。
+兼容说明：网页可读取顶层 `label`、`confidence`、`probabilities`、`aligned_face` 等旧键，也兼容直接返回数值的 `intensity`。新实现应优先使用上述结构，并分别保留随机森林强度、树间标准差与融合强度，避免只显示一个无法解释的分数。
 
 ## 4. 视频输出
 

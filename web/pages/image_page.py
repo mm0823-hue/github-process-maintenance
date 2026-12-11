@@ -12,6 +12,7 @@ from web.components import (
     info_note,
     missing_box,
     render_image_export,
+    render_intensity_breakdown,
     render_image_metrics,
     render_input_meta,
     render_probabilities,
@@ -305,6 +306,12 @@ def render() -> None:
     render_reliability(analysis.reliability)
     st.write("")
     render_image_metrics(analysis)
+
+    section_title(
+        "强度融合证据",
+        "随机森林结果是弱监督代理；森林分歧会降低判断可靠性",
+    )
+    render_intensity_breakdown(analysis)
 
     section_title(
         "视觉证据",

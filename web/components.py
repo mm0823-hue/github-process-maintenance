@@ -189,6 +189,44 @@ def render_image_metrics(analysis: ImageAnalysis) -> None:
         metric_card("图像质量", level, "暗光、模糊、侧脸会影响结论")
 
 
+def render_intensity_breakdown(analysis: ImageAnalysis) -> None:
+    parts = analysis.intensity_parts
+    if not parts:
+        missing_box("核心模块尚未返回强度分项。")
+        return
+
+    columns = st.columns(3)
+    with columns[0]:
+        metric_card(
+            "随机森林强度",
+            format_number(parts.get("model"), 5),
+            "CK+ 弱监督代理模型的单帧估计",
+        )
+    with columns[1]:
+        metric_card(
+            "森林标准差",
+            format_number(parts.get("forest_std"), 5),
+            "树间分歧；越大表示强度估计越不稳定",
+        )
+    with columns[2]:
+        metric_card(
+            "融合强度",
+            format_number(analysis.intensity, 5),
+            "概率、几何与随机森林结果的融合值",
+        )
+
+    supporting = []
+    for key, label in (
+        ("probability", "分类概率强度"),
+        ("geometry", "关键点几何强度"),
+        ("model_confidence", "森林一致度"),
+    ):
+        if parts.get(key) is not None:
+            supporting.append(f"{label} {format_number(parts.get(key), 5)}")
+    if supporting:
+        st.caption(" · ".join(supporting))
+
+
 def render_probabilities(probabilities: Mapping[str, float]) -> None:
     if not probabilities:
         missing_box("核心模块尚未返回七类概率分布。")

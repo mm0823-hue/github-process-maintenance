@@ -32,6 +32,7 @@ class ImageAnalysis:
     confidence: Optional[float] = None
     probabilities: Dict[str, float] = field(default_factory=dict)
     intensity: Optional[float] = None
+    intensity_parts: Dict[str, Any] = field(default_factory=dict)
     quality: Dict[str, Any] = field(default_factory=dict)
     reliability: Reliability = field(default_factory=Reliability)
     elapsed_s: Optional[float] = None
@@ -153,8 +154,12 @@ def normalize_image_analysis(payload: Any, original: Any = None) -> ImageAnalysi
         intensity = _optional_float(
             _get(intensity_payload, "value", "score", "normalized")
         )
+        intensity_parts = _mapping(
+            _get(intensity_payload, "parts", "components", default={})
+        )
     else:
         intensity = _optional_float(intensity_payload)
+        intensity_parts = {}
 
     normalized = ImageAnalysis(
         original=visuals.get("original", original),
@@ -183,6 +188,7 @@ def normalize_image_analysis(payload: Any, original: Any = None) -> ImageAnalysi
             )
         ),
         intensity=intensity,
+        intensity_parts=intensity_parts,
         quality=_mapping(_get(payload, "quality", "image_quality", default={})),
         reliability=_reliability(
             _get(payload, "reliability", "quality.reliability"),

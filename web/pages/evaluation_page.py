@@ -76,7 +76,13 @@ def _render_mapping(payload: Dict[str, Any]) -> None:
                 ("Spearman", ("spearman", "spearman_rho"), "代理目标，不是强度真值"),
                 (
                     "成对排序一致率",
-                    ("pairwise_accuracy", "pairwise_ranking_accuracy", "pair_accuracy"),
+                    (
+                        "mean_pairwise_consistency",
+                        "mean_pairwise_accuracy",
+                        "pairwise_accuracy",
+                        "pairwise_ranking_accuracy",
+                        "pair_accuracy",
+                    ),
                     "序列内相对强弱",
                 ),
                 ("序列单调性", ("monotonicity", "sequence_monotonicity"), "强度曲线顺序一致性"),
@@ -90,7 +96,10 @@ def _render_mapping(payload: Dict[str, Any]) -> None:
         or rendered
     )
 
-    ablation = _find_first(payload, ("ablation", "ablation_table", "comparison"))
+    ablation = _find_first(
+        payload,
+        ("ablation", "ablation_table", "comparison", "variants"),
+    )
     if ablation:
         st.markdown("**消融实验**")
         try:
