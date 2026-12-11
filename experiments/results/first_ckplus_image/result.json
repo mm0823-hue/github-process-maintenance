@@ -1,0 +1,87 @@
+{
+  "dataset": "CK+",
+  "subject": "S005",
+  "sequence": "001",
+  "emotion": "disgust",
+  "label_id": 3,
+  "frame_index": 10,
+  "archive_entry": "cohn-kanade-images/S005/001/S005_001_00000011.png",
+  "image_shape": [
+    490,
+    640,
+    3
+  ],
+  "weak_intensity_target": 1.0,
+  "facs": {
+    "9": 4.0,
+    "17": 2.0
+  },
+  "facs_proxy_intensity": 0.8,
+  "face": {
+    "box": [
+      205,
+      99,
+      322,
+      322
+    ],
+    "landmarks_available": true,
+    "detection_source": "dlib HOG+SVM",
+    "landmark_source": "dlib 68-point regression-tree predictor",
+    "roll_deg": -2.6579980252880246
+  },
+  "quality": {
+    "brightness": 131.8134,
+    "contrast_std": 95.6375,
+    "laplacian_var": 1090.4481,
+    "overexposed_ratio": 0.203166,
+    "underexposed_ratio": 0.141352,
+    "entropy_bits": 6.8688,
+    "face_ratio": 0.330625,
+    "face_brightness": 64.9304,
+    "face_overexposed_ratio": 0.0,
+    "face_laplacian_var": 80.7243,
+    "quality_level": "中",
+    "quality_reasons": [
+      "亮度接近不适区间"
+    ],
+    "roll_deg": -2.658
+  },
+  "reliability": {
+    "level": "中",
+    "reasons": [
+      "图像质量等级为中",
+      "表情分类置信度偏低"
+    ],
+    "score": 0.6
+  },
+  "prediction": {
+    "label": "uncertain",
+    "confidence": 0.240480087534568,
+    "probabilities": {
+      "anger": 0.163479503666543,
+      "contempt": 0.040457489367319,
+      "disgust": 0.240480087534568,
+      "fear": 0.06876343061508954,
+      "happy": 0.17621103653062975,
+      "sad": 0.08533271009829317,
+      "surprise": 0.2252757421875572
+    }
+  },
+  "intensity": {
+    "value": 0.195006,
+    "parts": {
+      "probability": 0.240480087534568,
+      "geometry": 0.13134151898558943
+    },
+    "target_type": "weak proxy"
+  },
+  "classifier_status": "loaded",
+  "landmark_normalized_mean_error_vs_ckplus": 0.04847583038627325,
+  "interocular_distance_px": 128.1463623046875,
+  "elapsed_s": 0.9355593000000226,
+  "outputs": {
+    "face_box": "01_face_box.png",
+    "landmarks": "02_landmarks.png",
+    "aligned_face": "03_aligned_face.png"
+  }
+}

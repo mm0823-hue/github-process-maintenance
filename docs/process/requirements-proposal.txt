@@ -1,0 +1,14 @@
+# Proposed root requirements.txt
+#
+# The root file is intentionally not created here because app.py and web/ are
+# owned by other workstreams. Merge these pins into the project-level file.
+numpy==1.26.4
+scipy==1.11.4
+scikit-learn==1.3.2
+opencv-python-headless==4.9.0.80
+scikit-image==0.22.0
+Pillow==10.2.0
+joblib==1.3.2
+dlib-bin==19.24.6
+face-recognition-models==0.3.0
+pytest==7.4.4

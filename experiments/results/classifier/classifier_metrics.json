@@ -1,0 +1,135 @@
+{
+  "accuracy": 0.4,
+  "macro_f1": 0.24255744255744258,
+  "classification_report": {
+    "anger": {
+      "precision": 0.3333333333333333,
+      "recall": 0.14285714285714285,
+      "f1-score": 0.2,
+      "support": 7.0
+    },
+    "contempt": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "disgust": {
+      "precision": 0.375,
+      "recall": 0.6,
+      "f1-score": 0.4615384615384615,
+      "support": 5.0
+    },
+    "fear": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "happy": {
+      "precision": 0.375,
+      "recall": 0.42857142857142855,
+      "f1-score": 0.39999999999999997,
+      "support": 7.0
+    },
+    "sad": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 4.0
+    },
+    "surprise": {
+      "precision": 0.5,
+      "recall": 0.875,
+      "f1-score": 0.6363636363636364,
+      "support": 8.0
+    },
+    "accuracy": 0.4,
+    "macro avg": {
+      "precision": 0.2261904761904762,
+      "recall": 0.29234693877551027,
+      "f1-score": 0.24255744255744258,
+      "support": 35.0
+    },
+    "weighted avg": {
+      "precision": 0.3095238095238095,
+      "recall": 0.4,
+      "f1-score": 0.3313886113886114,
+      "support": 35.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      1,
+      0,
+      3,
+      0,
+      1,
+      0,
+      2
+    ],
+    [
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      3,
+      0,
+      2,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2
+    ],
+    [
+      0,
+      0,
+      2,
+      0,
+      3,
+      0,
+      2
+    ],
+    [
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      7
+    ]
+  ],
+  "labels": [
+    "anger",
+    "contempt",
+    "disgust",
+    "fear",
+    "happy",
+    "sad",
+    "surprise"
+  ]
+}
