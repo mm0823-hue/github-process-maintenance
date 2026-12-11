@@ -1,0 +1,57 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Notebook and editor state
+.ipynb_checkpoints/
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Operating system files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets and machine-local configuration
+.env
+.env.*
+!.env.example
+
+# CK+ raw data and large dataset archives stay local
+CK+/data/
+data/raw/
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+
+# Large media; the final Demo video is submitted separately
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.webm
+*.wmv
+*.m4v
+
+# Local recordings and generated intermediates
+recordings/
+outputs/
+tmp/
+temp/
+临时输出/
+
+# Course lecture materials remain local references
+课上讲义/
