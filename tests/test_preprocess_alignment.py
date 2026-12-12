@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from src.preprocess import align_face_by_eyes
 
@@ -42,3 +43,27 @@ def test_degenerate_eye_points_fall_back_to_valid_box_alignment():
     assert result.image.shape == (160, 160, 3)
     assert np.isfinite(result.matrix).all()
     assert np.std(result.image) >= 1.0
+
+
+def test_constant_alignment_output_is_rejected():
+    image = np.full((180, 240, 3), [0, 255, 0], dtype=np.uint8)
+    landmarks = np.zeros((68, 2), dtype=np.float32)
+    landmarks[36:42] = [
+        [80, 70],
+        [86, 68],
+        [92, 70],
+        [92, 74],
+        [86, 76],
+        [80, 74],
+    ]
+    landmarks[42:48] = [
+        [130, 70],
+        [136, 68],
+        [142, 70],
+        [142, 74],
+        [136, 76],
+        [130, 74],
+    ]
+
+    with pytest.raises(ValueError, match="回退对齐无效.*常数图像"):
+        align_face_by_eyes(image, landmarks, (55, 40, 120, 110), 160)
