@@ -160,13 +160,17 @@ def render_reliability(reliability: Reliability) -> None:
         st.caption("核心模块未返回可靠性字段；页面不据此推断质量。")
 
 
-def render_image_metrics(analysis: ImageAnalysis) -> None:
+def _classification_is_uncertain(analysis: ImageAnalysis) -> bool:
     status = (analysis.classification_status or "").lower()
-    is_uncertain = (
+    return (
         "uncertain" in status
         or "不确定" in status
         or status in {"low_confidence", "低置信度"}
     )
+
+
+def render_image_metrics(analysis: ImageAnalysis) -> None:
+    is_uncertain = _classification_is_uncertain(analysis)
     columns = st.columns(4)
     with columns[0]:
         metric_card(
@@ -205,6 +209,28 @@ def render_image_metrics(analysis: ImageAnalysis) -> None:
             analysis.quality.get("quality_level", "未返回")
         )
         metric_card("图像质量", level, "暗光、模糊、侧脸会影响结论")
+
+
+def render_classification_diagnosis(analysis: ImageAnalysis) -> None:
+    label = CLASS_NAMES.get(
+        (analysis.label or "").lower(),
+        analysis.label or "未返回",
+    )
+    confidence = (
+        f"{analysis.confidence:.1%}"
+        if analysis.confidence is not None
+        else "未返回"
+    )
+    if _classification_is_uncertain(analysis):
+        st.warning(
+            f"分类状态为不确定。模型首选类别是“{label}”，置信度为 {confidence}；"
+            "这是七类中相对最高的一项，不是对你主观表情的确定判断。"
+        )
+    else:
+        st.info(
+            f"模型首选类别是“{label}”，置信度为 {confidence}。"
+            "分类结论仍受 CK+ 与实际拍摄场景差异影响。"
+        )
 
 
 def render_intensity_breakdown(analysis: ImageAnalysis) -> None:

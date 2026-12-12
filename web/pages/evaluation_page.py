@@ -57,7 +57,109 @@ def _show_metric_group(
     return True
 
 
+def _render_domain_alignment_experiment(payload: Dict[str, Any]) -> bool:
+    if "validation_variants" not in payload or "selected_test" not in payload:
+        return False
+
+    protocol = str(payload.get("protocol", ""))
+    if protocol:
+        info_note(protocol)
+
+    baseline = payload.get("baseline_reference", {})
+    if isinstance(baseline, dict):
+        st.caption(
+            "历史基线："
+            f"Accuracy {format_number(baseline.get('historical_test_accuracy'))} · "
+            f"Macro-F1 {format_number(baseline.get('historical_test_macro_f1'))}"
+        )
+
+    variants = payload.get("validation_variants", [])
+    if isinstance(variants, list) and variants:
+        st.markdown("**验证集候选比较**")
+        rows = []
+        for item in variants:
+            if not isinstance(item, dict):
+                continue
+            recalls = item.get("focus_recall", {})
+            if not isinstance(recalls, dict):
+                recalls = {}
+            rows.append(
+                {
+                    "变体": item.get("variant"),
+                    "验证 Accuracy": item.get("accuracy"),
+                    "验证 Macro-F1": item.get("macro_f1"),
+                    "Happy Recall": recalls.get("happy"),
+                    "Disgust Recall": recalls.get("disgust"),
+                    "Surprise Recall": recalls.get("surprise"),
+                    "关键点与对齐域": item.get("domain"),
+                }
+            )
+        st.dataframe(
+            pd.DataFrame(rows),
+            hide_index=True,
+            width="stretch",
+            column_config={
+                "验证 Accuracy": st.column_config.NumberColumn(format="%.4f"),
+                "验证 Macro-F1": st.column_config.NumberColumn(format="%.4f"),
+                "Happy Recall": st.column_config.NumberColumn(format="%.4f"),
+                "Disgust Recall": st.column_config.NumberColumn(format="%.4f"),
+                "Surprise Recall": st.column_config.NumberColumn(format="%.4f"),
+            },
+        )
+
+    selected = payload.get("selected_test")
+    if isinstance(selected, dict):
+        st.markdown("**部署模型最终测试**")
+        metric_columns = st.columns(3)
+        with metric_columns[0]:
+            metric_card(
+                "测试 Accuracy",
+                format_number(selected.get("accuracy")),
+                "只按验证集选择后评估一次",
+            )
+        with metric_columns[1]:
+            metric_card(
+                "测试 Macro-F1",
+                format_number(selected.get("macro_f1")),
+                "七类宏平均",
+            )
+        with metric_columns[2]:
+            focus = selected.get("focus_recall", {})
+            metric_card(
+                "重点类别 Recall",
+                (
+                    f"H {format_number(focus.get('happy'))} · "
+                    f"D {format_number(focus.get('disgust'))} · "
+                    f"S {format_number(focus.get('surprise'))}"
+                ),
+                "Happy / Disgust / Surprise",
+            )
+
+        labels = selected.get("labels")
+        confusion = selected.get("confusion_matrix")
+        if confusion is not None:
+            st.markdown("**最终测试混淆矩阵**")
+            matrix = pd.DataFrame(confusion)
+            if (
+                isinstance(labels, list)
+                and len(labels) == len(matrix)
+                and len(labels) == len(matrix.columns)
+            ):
+                matrix.index = labels
+                matrix.columns = labels
+            st.dataframe(matrix, width="stretch")
+    else:
+        st.warning(str(selected))
+
+    with st.expander("查看完整实验协议与原始结果"):
+        st.json(payload)
+    return True
+
+
 def _render_mapping(payload: Dict[str, Any]) -> None:
+    if _render_domain_alignment_experiment(payload):
+        return
+
     rendered = _show_metric_group(
         "分类指标",
         payload,

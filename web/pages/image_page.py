@@ -11,6 +11,7 @@ import streamlit as st
 from web.components import (
     info_note,
     missing_box,
+    render_classification_diagnosis,
     render_image_export,
     render_intensity_breakdown,
     render_image_metrics,
@@ -306,6 +307,7 @@ def render() -> None:
     render_reliability(analysis.reliability)
     st.write("")
     render_image_metrics(analysis)
+    render_classification_diagnosis(analysis)
 
     section_title(
         "强度融合证据",
