@@ -64,35 +64,34 @@
     "roll_deg": -2.658
   },
   "reliability": {
-    "level": "低",
+    "level": "中",
     "reasons": [
       "图像质量等级为中",
-      "表情分类置信度偏低",
       "随机森林对当前强度估计的分歧较大"
     ],
-    "score": 0.45
+    "score": 0.67
   },
   "prediction": {
-    "label": "anger",
-    "top_label": "anger",
-    "confidence": 0.21152787006975501,
-    "uncertain": true,
-    "classification_status": "uncertain",
-    "classification_status_zh": "不确定",
+    "label": "disgust",
+    "top_label": "disgust",
+    "confidence": 0.9675106625094161,
+    "uncertain": false,
+    "classification_status": "confident",
+    "classification_status_zh": "可信",
     "probabilities": {
-      "anger": 0.21152787006975501,
-      "contempt": 0.062212294490941095,
-      "disgust": 0.20992373265312378,
-      "fear": 0.06751982248192799,
-      "happy": 0.1280767915958001,
-      "sad": 0.1273139145001397,
-      "surprise": 0.19342557420831255
+      "anger": 0.00616483334940486,
+      "contempt": 0.004033560581561157,
+      "disgust": 0.9675106625094161,
+      "fear": 0.006547659096728381,
+      "happy": 0.005355743554591326,
+      "sad": 0.006643121921978455,
+      "surprise": 0.0037444189863195727
     }
   },
   "intensity": {
-    "value": 0.38585,
+    "value": 0.650444,
     "parts": {
-      "probability": 0.21152787006975501,
+      "probability": 0.9675106625094161,
       "geometry": 0.13134151898558943,
       "model": 0.6974498844770464,
       "forest_std": 0.21120331611459958,
@@ -103,7 +102,7 @@
   "classifier_status": "loaded",
   "landmark_normalized_mean_error_vs_ckplus": 0.04847583038627325,
   "interocular_distance_px": 128.1463623046875,
-  "elapsed_s": 1.055936599994311,
+  "elapsed_s": 1.1077885999984574,
   "outputs": {
     "face_box": "01_face_box.png",
     "landmarks": "02_landmarks.png",

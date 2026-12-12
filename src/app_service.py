@@ -156,33 +156,55 @@ def analyze_image(
     )
     intensity_model = _intensity_model(str(intensity_model_path))
     prediction = None
-    feature_bundle = None
+    classifier_feature_bundle = None
+    intensity_feature_bundle = None
     intensity_model_result = None
     model_error = None
-    if face is not None and aligned_face is not None:
+    if (
+        classifier.available
+        and face is not None
+        and aligned_face is not None
+    ):
         _report(progress_callback, 0.68, "提取 HOG、LBP 与几何特征并运行 SVM")
         try:
-            feature_bundle = extract_feature_vector(
+            classifier_feature_bundle = classifier.extract_feature_bundle(
                 aligned_face,
                 face.landmarks,
                 face_box=face_bbox(face.box),
             )
         except Exception as exc:
             model_error = str(exc)
-    if classifier.available and feature_bundle is not None:
+    if classifier.available and classifier_feature_bundle is not None:
         try:
             prediction = classifier.predict_features(
-                classifier.prepare_feature_vector(feature_bundle)
+                classifier.prepare_feature_vector(classifier_feature_bundle)
             )
         except Exception as exc:
             model_error = str(exc)
     if (
         intensity_model.available
-        and feature_bundle is not None
+        and face is not None
+        and aligned_face is not None
+    ):
+        try:
+            intensity_feature_bundle = extract_feature_vector(
+                aligned_face,
+                face.landmarks,
+                face_box=face_bbox(face.box),
+            )
+        except Exception as exc:
+            model_error = (
+                f"{model_error}; {exc}" if model_error else str(exc)
+            )
+    if (
+        intensity_model.available
+        and intensity_feature_bundle is not None
         and face is not None
     ):
         try:
-            intensity_model_result = intensity_model.predict(feature_bundle.vector)
+            intensity_model_result = intensity_model.predict(
+                intensity_feature_bundle.vector
+            )
         except Exception as exc:
             model_error = (
                 f"{model_error}; {exc}" if model_error else str(exc)

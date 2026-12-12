@@ -53,7 +53,9 @@ tmp/
 temp/
 临时输出/
 report/qa-render*/
+report/qa-report*/
 experiments/results/*_features.npz
+data/processed/*.npz
 
 # Course lecture materials remain local references
 课上讲义/

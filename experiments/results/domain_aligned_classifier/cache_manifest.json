@@ -1,0 +1,17 @@
+{
+  "cache": "C:\\Users\\honor\\Desktop\\大二上\\数字图像处理\\data\\processed\\dlib_runtime_peak_frames.npz",
+  "requested_sequences": 327,
+  "cached_sequences": 327,
+  "failed_sequences": [],
+  "alignment_method_counts": {
+    "eye_similarity": 327
+  },
+  "fallback_count": 0,
+  "elapsed_s": 54.304387500014855,
+  "runtime_contract": {
+    "detector": "dlib HOG+SVM",
+    "landmarks": "dlib 68-point regression trees",
+    "alignment": "eye-centre similarity transform",
+    "interpolation": "bilinear"
+  }
+}

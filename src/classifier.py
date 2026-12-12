@@ -50,6 +50,11 @@ class ExpressionClassifier:
         self.classes: Sequence[str] = EMOTION_CLASSES
         self.metadata: Dict[str, object] = {}
         self.feature_mode = "all"
+        self.geometry_mode = "basic"
+        self.image_size = 128
+        self.hog_orientations = 9
+        self.hog_pixels_per_cell = (8, 8)
+        self.hog_cells_per_block = (2, 2)
         if self.model_path and self.model_path.is_file():
             self.load(self.model_path)
 
@@ -67,11 +72,13 @@ class ExpressionClassifier:
             self.classes = tuple(payload.get("classes", self.estimator.classes_))
             self.metadata = dict(payload.get("metadata", {}))
             self.feature_mode = str(self.metadata.get("feature_mode", "all"))
+            self._load_feature_config(self.metadata)
         else:
             self.estimator = payload
             self.classes = tuple(payload.classes_)
             self.metadata = {}
             self.feature_mode = "all"
+            self._load_feature_config(self.metadata)
         self.model_path = use_path
         return self
 
@@ -97,6 +104,13 @@ class ExpressionClassifier:
         self.metadata = {
             "feature": "HOG + LBP + geometry",
             "feature_mode": "all",
+            "geometry_mode": "basic",
+            "image_size": 128,
+            "hog": {
+                "orientations": 9,
+                "pixels_per_cell": [8, 8],
+                "cells_per_block": [2, 2],
+            },
             "kernel": "rbf",
             "C": float(c_value),
             "seed": seed,
@@ -111,13 +125,32 @@ class ExpressionClassifier:
     ) -> Optional[ExpressionPrediction]:
         if self.estimator is None:
             return None
-        bundle = extract_feature_vector(
+        bundle = self.extract_feature_bundle(
             aligned_face_rgb,
             landmarks,
             face_box=face_box,
         )
         return self.predict_features(
             self.prepare_feature_vector(bundle)
+        )
+
+    def extract_feature_bundle(
+        self,
+        aligned_face_rgb: np.ndarray,
+        landmarks: Optional[np.ndarray],
+        face_box: Optional[Sequence[float]] = None,
+    ):
+        return extract_feature_vector(
+            aligned_face_rgb,
+            landmarks,
+            face_box=face_box,
+            include_lbp=True,
+            include_geometry=True,
+            image_size=self.image_size,
+            hog_orientations=self.hog_orientations,
+            hog_pixels_per_cell=self.hog_pixels_per_cell,
+            hog_cells_per_block=self.hog_cells_per_block,
+            geometry_mode=self.geometry_mode,
         )
 
     def prepare_feature_vector(self, bundle) -> np.ndarray:
@@ -136,6 +169,22 @@ class ExpressionClassifier:
         elif self.feature_mode != "all":
             raise ValueError(f"未知特征模式：{self.feature_mode}")
         return np.asarray(vector, dtype=np.float32)
+
+    def _load_feature_config(self, metadata: Mapping) -> None:
+        self.geometry_mode = str(metadata.get("geometry_mode", "basic"))
+        self.image_size = int(metadata.get("image_size", 128))
+        hog_config = metadata.get("hog", {})
+        if not isinstance(hog_config, Mapping):
+            hog_config = {}
+        self.hog_orientations = int(hog_config.get("orientations", 9))
+        self.hog_pixels_per_cell = tuple(
+            int(value)
+            for value in hog_config.get("pixels_per_cell", (8, 8))
+        )
+        self.hog_cells_per_block = tuple(
+            int(value)
+            for value in hog_config.get("cells_per_block", (2, 2))
+        )
 
     def predict_features(
         self,

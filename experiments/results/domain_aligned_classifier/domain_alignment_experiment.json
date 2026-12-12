@@ -1,0 +1,703 @@
+{
+  "protocol": "Select only on validation Macro-F1; evaluate the held-out test once only after selection.",
+  "baseline_reference": {
+    "variant": "ckplus_supplied_landmarks_selected512",
+    "historical_test_accuracy": 0.4,
+    "historical_test_macro_f1": 0.24561135458968275
+  },
+  "validation_variants": [
+    {
+      "accuracy": 0.5277777777777778,
+      "macro_f1": 0.4323308270676692,
+      "per_class": {
+        "anger": {
+          "support": 5.0,
+          "recall": 0.4
+        },
+        "contempt": {
+          "support": 1.0,
+          "recall": 0.0
+        },
+        "disgust": {
+          "support": 6.0,
+          "recall": 0.8333333333333334
+        },
+        "fear": {
+          "support": 5.0,
+          "recall": 0.2
+        },
+        "happy": {
+          "support": 8.0,
+          "recall": 0.625
+        },
+        "sad": {
+          "support": 2.0,
+          "recall": 0.5
+        },
+        "surprise": {
+          "support": 9.0,
+          "recall": 0.5555555555555556
+        }
+      },
+      "focus_recall": {
+        "happy": 0.625,
+        "disgust": 0.8333333333333334,
+        "surprise": 0.5555555555555556
+      },
+      "confusion_matrix": [
+        [
+          2,
+          0,
+          1,
+          0,
+          0,
+          0,
+          2
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          5,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          0,
+          0,
+          0,
+          1,
+          2,
+          1,
+          1
+        ],
+        [
+          0,
+          0,
+          3,
+          0,
+          5,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          1,
+          0,
+          0,
+          3,
+          0,
+          0,
+          5
+        ]
+      ],
+      "labels": [
+        "anger",
+        "contempt",
+        "disgust",
+        "fear",
+        "happy",
+        "sad",
+        "surprise"
+      ],
+      "variant": "ckplus_supplied_landmarks_selected512",
+      "domain": "CK+ supplied 68 points"
+    },
+    {
+      "accuracy": 0.8888888888888888,
+      "macro_f1": 0.84992784992785,
+      "per_class": {
+        "anger": {
+          "support": 5.0,
+          "recall": 0.8
+        },
+        "contempt": {
+          "support": 1.0,
+          "recall": 1.0
+        },
+        "disgust": {
+          "support": 6.0,
+          "recall": 0.8333333333333334
+        },
+        "fear": {
+          "support": 5.0,
+          "recall": 0.8
+        },
+        "happy": {
+          "support": 8.0,
+          "recall": 1.0
+        },
+        "sad": {
+          "support": 2.0,
+          "recall": 0.5
+        },
+        "surprise": {
+          "support": 9.0,
+          "recall": 1.0
+        }
+      },
+      "focus_recall": {
+        "happy": 1.0,
+        "disgust": 0.8333333333333334,
+        "surprise": 1.0
+      },
+      "confusion_matrix": [
+        [
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          4,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          8,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          9
+        ]
+      ],
+      "labels": [
+        "anger",
+        "contempt",
+        "disgust",
+        "fear",
+        "happy",
+        "sad",
+        "surprise"
+      ],
+      "variant": "dlib_basic_standard",
+      "domain": "CK+ image -> dlib HOG detector -> dlib 68 points -> eye alignment"
+    },
+    {
+      "accuracy": 0.8611111111111112,
+      "macro_f1": 0.6979131979131978,
+      "per_class": {
+        "anger": {
+          "support": 5.0,
+          "recall": 0.8
+        },
+        "contempt": {
+          "support": 1.0,
+          "recall": 0.0
+        },
+        "disgust": {
+          "support": 6.0,
+          "recall": 0.8333333333333334
+        },
+        "fear": {
+          "support": 5.0,
+          "recall": 0.8
+        },
+        "happy": {
+          "support": 8.0,
+          "recall": 1.0
+        },
+        "sad": {
+          "support": 2.0,
+          "recall": 0.5
+        },
+        "surprise": {
+          "support": 9.0,
+          "recall": 1.0
+        }
+      },
+      "focus_recall": {
+        "happy": 1.0,
+        "disgust": 0.8333333333333334,
+        "surprise": 1.0
+      },
+      "confusion_matrix": [
+        [
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          5,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          4,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          8,
+          0,
+          0
+        ],
+        [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          9
+        ]
+      ],
+      "labels": [
+        "anger",
+        "contempt",
+        "disgust",
+        "fear",
+        "happy",
+        "sad",
+        "surprise"
+      ],
+      "variant": "dlib_enhanced_standard",
+      "domain": "CK+ image -> dlib HOG detector -> dlib 68 points -> eye alignment"
+    },
+    {
+      "accuracy": 1.0,
+      "macro_f1": 1.0,
+      "per_class": {
+        "anger": {
+          "support": 5.0,
+          "recall": 1.0
+        },
+        "contempt": {
+          "support": 1.0,
+          "recall": 1.0
+        },
+        "disgust": {
+          "support": 6.0,
+          "recall": 1.0
+        },
+        "fear": {
+          "support": 5.0,
+          "recall": 1.0
+        },
+        "happy": {
+          "support": 8.0,
+          "recall": 1.0
+        },
+        "sad": {
+          "support": 2.0,
+          "recall": 1.0
+        },
+        "surprise": {
+          "support": 9.0,
+          "recall": 1.0
+        }
+      },
+      "focus_recall": {
+        "happy": 1.0,
+        "disgust": 1.0,
+        "surprise": 1.0
+      },
+      "confusion_matrix": [
+        [
+          5,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          6,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          5,
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          8,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          9
+        ]
+      ],
+      "labels": [
+        "anger",
+        "contempt",
+        "disgust",
+        "fear",
+        "happy",
+        "sad",
+        "surprise"
+      ],
+      "variant": "dlib_enhanced_coarse",
+      "domain": "CK+ image -> dlib HOG detector -> dlib 68 points -> eye alignment"
+    }
+  ],
+  "selected_validation": {
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "per_class": {
+      "anger": {
+        "support": 5.0,
+        "recall": 1.0
+      },
+      "contempt": {
+        "support": 1.0,
+        "recall": 1.0
+      },
+      "disgust": {
+        "support": 6.0,
+        "recall": 1.0
+      },
+      "fear": {
+        "support": 5.0,
+        "recall": 1.0
+      },
+      "happy": {
+        "support": 8.0,
+        "recall": 1.0
+      },
+      "sad": {
+        "support": 2.0,
+        "recall": 1.0
+      },
+      "surprise": {
+        "support": 9.0,
+        "recall": 1.0
+      }
+    },
+    "focus_recall": {
+      "happy": 1.0,
+      "disgust": 1.0,
+      "surprise": 1.0
+    },
+    "confusion_matrix": [
+      [
+        5,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        6,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        5,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        8,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        9
+      ]
+    ],
+    "labels": [
+      "anger",
+      "contempt",
+      "disgust",
+      "fear",
+      "happy",
+      "sad",
+      "surprise"
+    ],
+    "variant": "dlib_enhanced_coarse",
+    "domain": "CK+ image -> dlib HOG detector -> dlib 68 points -> eye alignment"
+  },
+  "improved_over_validation_baseline": true,
+  "selected_test": {
+    "accuracy": 0.9428571428571428,
+    "macro_f1": 0.9188811188811189,
+    "per_class": {
+      "anger": {
+        "support": 7.0,
+        "recall": 0.8571428571428571
+      },
+      "contempt": {
+        "support": 2.0,
+        "recall": 1.0
+      },
+      "disgust": {
+        "support": 5.0,
+        "recall": 1.0
+      },
+      "fear": {
+        "support": 2.0,
+        "recall": 0.5
+      },
+      "happy": {
+        "support": 7.0,
+        "recall": 1.0
+      },
+      "sad": {
+        "support": 4.0,
+        "recall": 1.0
+      },
+      "surprise": {
+        "support": 8.0,
+        "recall": 1.0
+      }
+    },
+    "focus_recall": {
+      "happy": 1.0,
+      "disgust": 1.0,
+      "surprise": 1.0
+    },
+    "confusion_matrix": [
+      [
+        6,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        2,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        5,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        7,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        4,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        8
+      ]
+    ],
+    "labels": [
+      "anger",
+      "contempt",
+      "disgust",
+      "fear",
+      "happy",
+      "sad",
+      "surprise"
+    ]
+  },
+  "deployed_model": "C:\\Users\\honor\\Desktop\\大二上\\数字图像处理\\models\\expression_svm.pkl",
+  "candidate_model": "C:\\Users\\honor\\Desktop\\大二上\\数字图像处理\\models\\expression_svm_domain_aligned.pkl",
+  "current_metrics": "C:\\Users\\honor\\Desktop\\大二上\\数字图像处理\\experiments\\results\\classifier\\current_model_metrics.json",
+  "elapsed_s": 0.5292296000116039
+}

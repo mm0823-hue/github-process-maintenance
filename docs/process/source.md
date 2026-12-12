@@ -296,7 +296,145 @@ ConstantInputWarning: An input array is constant; the correlation coefficient is
 3. 用真实视频检查个人基线的 20～30 秒校准、可靠性门控和恢复时间；
 4. 在报告中明确区分 CK+ 弱代理、序列指标和演讲事件指标。
 
-需要特别说明的误差来源是：CK+ 分类和强度实验使用了数据集提供的 68 点标注做对齐，而网页运行时使用 dlib 预测的 68 点。实验指标不能直接等同于真实图片的在线精度。当前首图已用 dlib 点完整跑通，但还需要在生活场景图片和自录视频上单独评估这个域差异。
+需要特别说明的误差来源是：旧分类实验和当前强度实验使用了数据集提供的 68 点标注做对齐，而网页运行时使用 dlib 预测的 68 点。旧分类指标不能直接等同于真实图片的在线精度。后续我专门补充了 dlib 域一致分类实验，强度模型的域差异仍保留为待评估项。
+
+## 12. 真实自拍域差异与 happy 误判改进
+
+在学校 CK+ 测试指标只有 Accuracy 0.400、Macro-F1 0.2456 的情况下，我又观察到网页真实自拍中的 happy 容易落入 disgust 或 surprise。我没有对个人照片硬编码类别，也没有根据单张照片改预测，而是先检查训练和推理的域差异。
+
+旧分类训练使用 CK+ 提供的 68 点做双眼对齐，网页运行时却使用 dlib 预测的 68 点。两者虽然都是 68 点，但眼睛、嘴角的位置误差会直接改变几何特征和 HOG 的局部布局。因此我新增了与网页完全相同的峰值帧缓存流程：
+
+1. 读取 CK+ 图像；
+2. 使用 dlib HOG+SVM 检测人脸；
+3. 使用 dlib 回归树预测 68 点；
+4. 使用双眼中心的相似变换和双线性插值生成 160×160 人脸。
+
+实际缓存 327/327 个表情峰值帧，全部走 `eye_similarity`，没有框回退或失败，耗时约 57.85 秒。缓存和清单位于：
+
+- `data/processed/dlib_runtime_peak_frames.npz`
+- `experiments/results/domain_aligned_classifier/cache_manifest.json`
+
+我保留了修改前的模型和指标：
+
+- `models/baselines/expression_svm_20261212_before_domain_alignment.pkl`
+- `experiments/results/baseline_classifier_20261212/current_model_metrics.json`
+- `experiments/results/baseline_classifier_20261212/current_confusion_matrix.csv`
+
+我没有删除旧的 0.400/0.2456 结果。
+
+## 13. 增强嘴部与眼部几何
+
+在原有基础几何上，我增加了 15 项可解释的归一化特征：
+
+- 嘴宽、张口和嘴宽/张口比；
+- 上下唇距离；
+- 嘴角相对嘴中心的抬高量；
+- 左右嘴角高度差；
+- 嘴部轮廓面积；
+- 左右眼开合比和双眼不对称；
+- 眉眼距离；
+- 鼻唇距离、鼻宽/嘴宽；
+- 嘴中心偏移和下半脸距离。
+
+这些特征与 happy、disgust、surprise 的可见差异有关：happy 常见嘴角抬高与嘴宽增加，surprise 常见张口增加，disgust 则更多依赖鼻唇和嘴部细纹，后者仍由 HOG 补充。实现位于 `src/features.py`，并增加了合成几何点测试。
+
+## 14. 域一致分类实验
+
+分类器结构保持传统方法：
+
+```text
+HOG + 增强几何
+-> SelectKBest(512)
+-> StandardScaler
+-> RBF SVM
+```
+
+所有候选只在 36 个验证序列上选择，测试集只在选定后评价一次。
+
+| 验证变体 | Accuracy | Macro-F1 | happy Recall | disgust Recall | surprise Recall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| CK+ 标注点旧特征 | 0.5278 | 0.4323 | 0.6250 | 0.8333 | 0.5556 |
+| dlib 对齐+基础几何 | 0.8889 | 0.8499 | 1.0000 | 0.8333 | 1.0000 |
+| dlib 对齐+增强几何 | 0.8611 | 0.6979 | 1.0000 | 0.8333 | 1.0000 |
+| dlib 对齐+增强几何+16×16 HOG | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+增强几何并非单独一定有效：`dlib 对齐+增强几何` 的 Macro-F1 0.6979 反而低于基础几何的 0.8499。它的失败是细节 HOG 与新增几何共同造成特征维度/尺度变化。最终胜出的是更粗的 16×16 HOG 单元与增强几何的组合，说明减少身份细节并保留嘴眼结构在验证集上更合适。
+
+验证集只有 36 个序列，因此 100% 不能理解为泛化保证，也不能说明所有真实自拍都会正确。它只是本轮预先定义协议下的选择依据。
+
+最终在 35 个无受试者重叠测试序列上只评价一次：
+
+| 指标 | 旧模型 | 新模型 |
+| --- | ---: | ---: |
+| Accuracy | 0.4000 | 0.9429 |
+| Macro-F1 | 0.2456 | 0.9189 |
+| happy Recall | 0.8571 | 1.0000 |
+| disgust Recall | 0.2000 | 1.0000 |
+| surprise Recall | 0.7500 | 1.0000 |
+
+旧混淆矩阵：
+
+```text
+[[1,1,3,0,0,0,2],
+ [1,0,0,1,0,0,0],
+ [0,0,1,1,2,1,0],
+ [0,0,0,0,1,0,1],
+ [0,0,0,0,6,0,1],
+ [1,0,1,0,1,0,1],
+ [0,1,1,0,0,0,6]]
+```
+
+新混淆矩阵：
+
+```text
+[[6,0,1,0,0,0,0],
+ [0,2,0,0,0,0,0],
+ [0,0,5,0,0,0,0],
+ [0,0,0,1,1,0,0],
+ [0,0,0,0,7,0,0],
+ [0,0,0,0,0,4,0],
+ [0,0,0,0,0,0,8]]
+```
+
+新模型测试只剩 2 个错误：一个 anger 被判成 disgust，一个 fear 被判成 happy。happy、disgust、surprise 的测试召回都达到 1.0。由于测试集每类样本很少，这仍然不等于真实自拍准确率为 94.29%。
+
+结果保存在：
+
+- `experiments/results/domain_aligned_classifier/domain_alignment_experiment.json`
+- `experiments/results/domain_aligned_classifier/validation_variants.csv`
+- `experiments/results/domain_aligned_classifier/selected_test_confusion_matrix.csv`
+
+候选模型先保存为 `models/expression_svm_domain_aligned.pkl`，再按验证集选择结果部署到 `models/expression_svm.pkl`。没有按测试错误样本修改预测。
+
+## 15. 部署后实际样例
+
+CK+ 首图 `S005/001` 末帧重新返回：
+
+```text
+top_label = disgust
+label = disgust
+confidence = 0.9675106625
+uncertain = false
+classification_status = confident
+alignment_method = eye_similarity
+```
+
+融合强度代理值为 0.650444。低置信度机制仍然保留，只是该样例已经高于 0.40 阈值。
+
+在留出的测试受试者中，我实际运行了 happy 序列 `S010/006`：
+
+```text
+top_label = happy
+confidence = 0.9719946152
+uncertain = false
+classification_status = confident
+quality = 高
+reliability = 高
+```
+
+这是 CK+ 留出样例，不是用户个人自拍，因此只能证明当前 dlib 推理链在同类 happy 姿态上有效，不能声称已经验证所有个人照片。
+
+部署模型会记录训练域和 HOG/几何配置，`src.app_service` 分别提取分类模型配置和旧强度模型配置，避免破坏随机森林的 8118 维输入契约。新增测试锁定 `top_label/label/classification_status/uncertain/confidence/probabilities` 和部署模型配置。目前完整测试为 11 passed。
 
 ## 12. 低置信度类别语义和对齐异常修正
 
@@ -317,3 +455,19 @@ ConstantInputWarning: An input array is constant; the correlation coefficient is
 实现过程中，OpenCV 4.9 拒绝对双眼两点使用 `estimateAffinePartial2D(method=0)`，提示不支持该估计方法。我改为根据双眼中心、尺度和旋转角直接计算 2×3 相似变换矩阵；这样既保留传统几何变换原理，也避免鲁棒估计器在小样本和近共线点上的退化。正常 CK+ 首图实际走 `eye_similarity`，对齐图为 `160×160×3`，灰度标准差约 42.74，不是纯色图。
 
 我还增加退化双眼测试：人为把两组眼睛点设为同一点，函数安全进入 `box_fallback`，返回非纯色有效图像并记录回退原因。另一个单元测试直接构造低置信度七类概率，确认 `label=top_label=anger`，同时 `uncertain=true`、`classification_status=uncertain`。首图重新生成后也保持相同语义，完整七类概率和融合强度不变。全部 9 项测试通过。
+
+## 16. 部署后的匿名自拍复核
+
+新模型部署后，网页对话从用户提供的户外微笑照片应用截图中裁出照片预览作为临时本地测试，不把个人图片提交仓库。旧模型对该样例曾显示厌恶；戴耳机近景自拍看到过惊讶误判，但本轮没有重新裁剪复核。截图经过界面缩放和压缩，因此我只把它当作部署后方向性复核，不写入正式测试指标。
+
+最新 dlib 对齐模型在户外微笑截图裁剪上实际返回：
+
+```text
+top_label = happy
+confidence = 0.44411865
+classification_status = confident
+quality = 低
+reliability = 低
+```
+
+这次类别倾向从旧模型的厌恶变为快乐，但可靠性仍因截图质量低和随机森林分歧而保持低。它不能证明所有真实照片都会变准，只能说明本轮域一致训练与几何特征对这类误判有改善，而且网页在低可靠性时仍保留真实类别和风险提示。
