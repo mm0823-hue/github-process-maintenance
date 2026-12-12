@@ -29,6 +29,8 @@ class ImageAnalysis:
     landmarks: Any = None
     aligned_face: Any = None
     label: Optional[str] = None
+    top_label: Optional[str] = None
+    classification_status: str = "未返回"
     confidence: Optional[float] = None
     probabilities: Dict[str, float] = field(default_factory=dict)
     intensity: Optional[float] = None
@@ -161,6 +163,47 @@ def normalize_image_analysis(payload: Any, original: Any = None) -> ImageAnalysi
         intensity = _optional_float(intensity_payload)
         intensity_parts = {}
 
+    raw_label = _optional_str(
+        _get(prediction, "label", "class_name", "category")
+        or _get(payload, "label", "expression_label")
+    )
+    probabilities = _probabilities(
+        _get(
+            prediction,
+            "probabilities",
+            "class_probabilities",
+            default=_get(payload, "probabilities"),
+        )
+    )
+    top_label = _optional_str(
+        _get(prediction, "top_label", "top_class", "preferred_label")
+    )
+    if top_label is None and probabilities:
+        top_label = max(probabilities, key=probabilities.get)
+    if (
+        top_label is None
+        and raw_label is not None
+        and raw_label.lower() not in {"uncertain", "unknown"}
+    ):
+        top_label = raw_label
+
+    confidence = _optional_float(
+        _get(prediction, "confidence", default=_get(payload, "confidence"))
+    )
+    status_value = _optional_str(
+        _get(prediction, "classification_status", "status", "certainty")
+    )
+    uncertain_value = _get(prediction, "uncertain")
+    if status_value is None:
+        if isinstance(uncertain_value, bool):
+            status_value = "uncertain" if uncertain_value else "confident"
+        elif raw_label is not None and raw_label.lower() in {"uncertain", "unknown"}:
+            status_value = "uncertain"
+        elif confidence is not None:
+            status_value = "confident"
+        else:
+            status_value = "未返回"
+
     normalized = ImageAnalysis(
         original=visuals.get("original", original),
         face_box=visuals.get("face_box", _get(payload, "face_box_image")),
@@ -172,21 +215,11 @@ def normalize_image_analysis(payload: Any, original: Any = None) -> ImageAnalysi
             "aligned_face",
             _get(payload, "aligned_face", "aligned_image"),
         ),
-        label=_optional_str(
-            _get(prediction, "label", "class_name", "category")
-            or _get(payload, "label", "expression_label")
-        ),
-        confidence=_optional_float(
-            _get(prediction, "confidence", default=_get(payload, "confidence"))
-        ),
-        probabilities=_probabilities(
-            _get(
-                prediction,
-                "probabilities",
-                "class_probabilities",
-                default=_get(payload, "probabilities"),
-            )
-        ),
+        label=top_label or raw_label,
+        top_label=top_label,
+        classification_status=status_value,
+        confidence=confidence,
+        probabilities=probabilities,
         intensity=intensity,
         intensity_parts=intensity_parts,
         quality=_mapping(_get(payload, "quality", "image_quality", default={})),

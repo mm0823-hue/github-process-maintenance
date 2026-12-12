@@ -161,12 +161,22 @@ def render_reliability(reliability: Reliability) -> None:
 
 
 def render_image_metrics(analysis: ImageAnalysis) -> None:
+    status = (analysis.classification_status or "").lower()
+    is_uncertain = (
+        "uncertain" in status
+        or "不确定" in status
+        or status in {"low_confidence", "低置信度"}
+    )
     columns = st.columns(4)
     with columns[0]:
         metric_card(
             "可见表情类别",
             CLASS_NAMES.get((analysis.label or "").lower(), analysis.label or "未返回"),
-            "分类器输出；不等于主观情绪真值",
+            (
+                "模型首选类别；分类状态为不确定，不代表没有类别"
+                if is_uncertain
+                else "分类器输出；不等于主观情绪真值"
+            ),
         )
     with columns[1]:
         confidence = (
@@ -174,7 +184,15 @@ def render_image_metrics(analysis: ImageAnalysis) -> None:
             if analysis.confidence is not None
             else "未返回"
         )
-        metric_card("分类置信度", confidence, "结合判断可靠性阅读")
+        metric_card(
+            "分类置信度",
+            confidence,
+            (
+                "低于 40% 阈值，保留首选类别但标记为不确定"
+                if is_uncertain
+                else "结合判断可靠性阅读"
+            ),
+        )
     with columns[2]:
         intensity = (
             f"{analysis.intensity:.3f}"

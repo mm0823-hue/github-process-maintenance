@@ -48,7 +48,10 @@ def analyze_video(
     "original": <可选，原图>
   },
   "prediction": {
-    "label": "<七类类别或 uncertain>",
+    "top_label": "<七类中概率最大的类别，例如 happy>",
+    "label": "<兼容字段；也应为首选类别>",
+    "classification_status": "<confident 或 uncertain>",
+    "uncertain": <布尔值>,
     "confidence": <0..1>,
     "probabilities": {
       "anger": <0..1>,
