@@ -29,6 +29,23 @@
     "landmark_source": "dlib 68-point regression-tree predictor",
     "roll_deg": -2.6579980252880246
   },
+  "alignment": {
+    "method": "eye_similarity",
+    "fallback_reason": null,
+    "matrix": [
+      [
+        0.4807705879211426,
+        -0.022319354116916656,
+        -94.70972442626953
+      ],
+      [
+        0.022319354116916656,
+        0.4807705879211426,
+        -39.46832275390625
+      ]
+    ],
+    "interpolation": "bilinear"
+  },
   "quality": {
     "brightness": 131.8134,
     "contrast_std": 95.6375,
@@ -47,38 +64,46 @@
     "roll_deg": -2.658
   },
   "reliability": {
-    "level": "中",
+    "level": "低",
     "reasons": [
       "图像质量等级为中",
-      "表情分类置信度偏低"
+      "表情分类置信度偏低",
+      "随机森林对当前强度估计的分歧较大"
     ],
-    "score": 0.6
+    "score": 0.45
   },
   "prediction": {
-    "label": "uncertain",
-    "confidence": 0.240480087534568,
+    "label": "anger",
+    "top_label": "anger",
+    "confidence": 0.21152787006975501,
+    "uncertain": true,
+    "classification_status": "uncertain",
+    "classification_status_zh": "不确定",
     "probabilities": {
-      "anger": 0.163479503666543,
-      "contempt": 0.040457489367319,
-      "disgust": 0.240480087534568,
-      "fear": 0.06876343061508954,
-      "happy": 0.17621103653062975,
-      "sad": 0.08533271009829317,
-      "surprise": 0.2252757421875572
+      "anger": 0.21152787006975501,
+      "contempt": 0.062212294490941095,
+      "disgust": 0.20992373265312378,
+      "fear": 0.06751982248192799,
+      "happy": 0.1280767915958001,
+      "sad": 0.1273139145001397,
+      "surprise": 0.19342557420831255
     }
   },
   "intensity": {
-    "value": 0.195006,
+    "value": 0.38585,
     "parts": {
-      "probability": 0.240480087534568,
-      "geometry": 0.13134151898558943
+      "probability": 0.21152787006975501,
+      "geometry": 0.13134151898558943,
+      "model": 0.6974498844770464,
+      "forest_std": 0.21120331611459958,
+      "model_confidence": 0.15518673554160167
     },
     "target_type": "weak proxy"
   },
   "classifier_status": "loaded",
   "landmark_normalized_mean_error_vs_ckplus": 0.04847583038627325,
   "interocular_distance_px": 128.1463623046875,
-  "elapsed_s": 0.9355593000000226,
+  "elapsed_s": 1.055936599994311,
   "outputs": {
     "face_box": "01_face_box.png",
     "landmarks": "02_landmarks.png",

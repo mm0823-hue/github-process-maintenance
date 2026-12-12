@@ -81,6 +81,21 @@ def main() -> int:
     runtime_face = result["meta"]["face"]
     if runtime_face is None or not runtime_face["landmarks_available"]:
         raise RuntimeError(f"首图管线失败：{result['meta']['face_error']}")
+    prediction = result["prediction"]
+    if prediction.get("label") != prediction.get("top_label"):
+        raise RuntimeError("接口错误：label 与 top_label 不一致")
+    expected_status = (
+        "uncertain"
+        if prediction.get("uncertain")
+        else "confident"
+    )
+    if prediction.get("classification_status") != expected_status:
+        raise RuntimeError("接口错误：classification_status 与 uncertain 不一致")
+    if prediction.get("label") not in prediction.get("probabilities", {}):
+        raise RuntimeError("接口错误：首选类别不在七类概率中")
+    aligned_face = result["visuals"]["aligned_face"]
+    if aligned_face is None or float(np.std(aligned_face)) < 1.0:
+        raise RuntimeError("对齐人脸为空或近似常数图像")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     write_image_rgb(args.output_dir / "01_face_box.png", result["visuals"]["face_box"])
@@ -124,6 +139,12 @@ def main() -> int:
         "facs": facs,
         "facs_proxy_intensity": facs_intensity(facs),
         "face": runtime_face,
+        "alignment": {
+            "method": result["meta"]["alignment_method"],
+            "fallback_reason": result["meta"]["alignment_fallback_reason"],
+            "matrix": result["meta"]["alignment_matrix"],
+            "interpolation": result["meta"]["interpolation"],
+        },
         "quality": result["quality"],
         "reliability": result["reliability"],
         "prediction": result["prediction"],

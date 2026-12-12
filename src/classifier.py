@@ -19,16 +19,22 @@ DEFAULT_MODEL_PATH = PROJECT_ROOT / "models" / "expression_svm.pkl"
 @dataclass(frozen=True)
 class ExpressionPrediction:
     label: str
+    top_label: str
     confidence: float
     probabilities: Dict[str, float]
     uncertain: bool
+    classification_status: str
+    classification_status_zh: str
 
     def as_dict(self) -> dict:
         return {
             "label": self.label,
+            "top_label": self.top_label,
             "confidence": self.confidence,
             "probabilities": self.probabilities,
             "uncertain": self.uncertain,
+            "classification_status": self.classification_status,
+            "classification_status_zh": self.classification_status_zh,
         }
 
 
@@ -154,10 +160,13 @@ class ExpressionClassifier:
         confidence = float(ordered[label])
         uncertain = confidence < self.uncertainty_threshold
         return ExpressionPrediction(
-            label="uncertain" if uncertain else label,
+            label=label,
+            top_label=label,
             confidence=confidence,
             probabilities=ordered,
             uncertain=uncertain,
+            classification_status="uncertain" if uncertain else "confident",
+            classification_status_zh="不确定" if uncertain else "可信",
         )
 
     def save(self, path: Optional[Path] = None) -> Path:

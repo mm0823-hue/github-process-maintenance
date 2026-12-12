@@ -128,17 +128,25 @@ def analyze_image(
     aligned_face = None
     matrix = None
     interpolation = None
+    alignment_method = None
+    alignment_fallback_reason = None
+    alignment_error = None
     if face is not None:
         _report(progress_callback, 0.52, "按双眼位置进行仿射对齐")
-        alignment = align_face_by_eyes(
-            image,
-            face.landmarks,
-            face.box,
-            output_size=160,
-        )
-        aligned_face = alignment.image
-        matrix = alignment.matrix.tolist()
-        interpolation = alignment.interpolation
+        try:
+            alignment = align_face_by_eyes(
+                image,
+                face.landmarks,
+                face.box,
+                output_size=160,
+            )
+            aligned_face = alignment.image
+            matrix = alignment.matrix.tolist()
+            interpolation = alignment.interpolation
+            alignment_method = alignment.method
+            alignment_fallback_reason = alignment.fallback_reason
+        except Exception as exc:
+            alignment_error = str(exc)
 
     model_path = context.get("model_path") or str(DEFAULT_MODEL_PATH)
     classifier = _classifier(str(model_path))
@@ -191,6 +199,8 @@ def analyze_image(
     )
     if model_error:
         reliability["reasons"].append(f"SVM 推理失败：{model_error}")
+    if alignment_error:
+        reliability["reasons"].append(f"人脸对齐失败：{alignment_error}")
 
     intensity = None
     intensity_parts = {}
@@ -254,7 +264,19 @@ def analyze_image(
         "visuals": visuals,
         "prediction": {
             "label": prediction.label if prediction is not None else None,
+            "top_label": prediction.top_label if prediction is not None else None,
             "confidence": confidence,
+            "uncertain": prediction.uncertain if prediction is not None else None,
+            "classification_status": (
+                prediction.classification_status
+                if prediction is not None
+                else None
+            ),
+            "classification_status_zh": (
+                prediction.classification_status_zh
+                if prediction is not None
+                else None
+            ),
             "probabilities": (
                 prediction.probabilities if prediction is not None else {}
             ),
@@ -284,6 +306,9 @@ def analyze_image(
             "intensity_model_path": str(intensity_model_path),
             "alignment_matrix": matrix,
             "interpolation": interpolation,
+            "alignment_method": alignment_method,
+            "alignment_fallback_reason": alignment_fallback_reason,
+            "alignment_error": alignment_error,
             "initial_quality": initial_quality,
             "external_models": {
                 "face_detection": "dlib HOG+SVM",
@@ -337,6 +362,11 @@ def analyze_video(
                         "intensity": intensity_value,
                         "confidence": prediction.get("confidence"),
                         "label": prediction.get("label"),
+                        "top_label": prediction.get("top_label"),
+                        "uncertain": prediction.get("uncertain"),
+                        "classification_status": prediction.get(
+                            "classification_status"
+                        ),
                         "reliability": reliability.get("level", "低"),
                         "reasons": reliability.get("reasons", []),
                     }
