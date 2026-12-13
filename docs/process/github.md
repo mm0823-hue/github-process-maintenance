@@ -12,7 +12,9 @@
 origin  https://github.com/mm0823-hue/github-process-maintenance.git
 ```
 
-`main` 已跟踪 `origin/main`，过程日志中记录的当前项目提交已经推送。文档更新时会先检查 `git status` 和 `git log`，再由统筹会话统一验证与推送，避免多个并行方向同时改写远程历史。
+`main` 已跟踪 `origin/main`。此前的项目提交已经推送；2026-12-13 的独立维护文档提交 `3a2908e` 在连续三次网络重试后仍因 GitHub 连接重置或 443 端口超时而只保留在本地。该状态不能写成“已推送”。
+
+文档更新时会先检查 `git status` 和 `git log`，再由统筹会话统一验证与推送，避免多个并行方向同时改写远程历史。
 
 本地仓库由当前用户和 Codex 运行账户之间的所有权名称不一致，Git 最初报告 `dubious ownership`。维护时通过逐条命令传入安全的仓库目录，不改动项目文件所有权。正式提交的姓名、邮箱和认证由我确认；提交前检查作者信息和远程目标。
 
@@ -87,6 +89,16 @@ git push origin main
 ```
 
 推送成功后，在项目过程总日志补充对应提交范围。认证必须由我本人完成，不在文档、命令或仓库中保存 Token。
+
+本次推送失败的现场记录是：第一次 `Connection was reset`，后两次连接 `github.com:443` 超时；第三次额外使用 HTTP/1.1 仍未成功。恢复网络后先确认本地分支领先状态，再重试：
+
+```powershell
+git status --short --branch
+git log --oneline -3
+git push origin main
+```
+
+如果远端在等待期间增加提交，应先检查差异并安全同步，禁止使用强制推送覆盖远程历史。
 
 ## 最终提交包
 
