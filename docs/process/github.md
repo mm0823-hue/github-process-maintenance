@@ -6,9 +6,15 @@
 
 ## 当前仓库基线
 
-本地仓库于 2026-12-11 初始化，默认分支为 `main`。当前检查点只收录老师要求、选题规划、课程底座和执行方案，并建立过程维护文档。远程 URL 和 GitHub 认证尚未提供，因此还没有推送记录。
+本地仓库于 2026-12-11 初始化，默认分支为 `main`。2026-12-13 的当前检查显示仓库已经关联私人远程：
 
-本地仓库由当前用户和 Codex 运行账户之间的所有权名称不一致，Git 最初报告 `dubious ownership`。维护时通过逐条命令传入安全的仓库目录，不改动项目文件所有权。Git 的全局用户名和邮箱尚未设置，本机 `.git/config` 又受当前写入权限限制，所以本轮提交使用项目中性身份。正式推送前需要由我确认并设置 GitHub 使用的本人姓名和邮箱。
+```text
+origin  https://github.com/mm0823-hue/github-process-maintenance.git
+```
+
+`main` 已跟踪 `origin/main`，过程日志中记录的当前项目提交已经推送。文档更新时会先检查 `git status` 和 `git log`，再由统筹会话统一验证与推送，避免多个并行方向同时改写远程历史。
+
+本地仓库由当前用户和 Codex 运行账户之间的所有权名称不一致，Git 最初报告 `dubious ownership`。维护时通过逐条命令传入安全的仓库目录，不改动项目文件所有权。正式提交的姓名、邮箱和认证由我确认；提交前检查作者信息和远程目标。
 
 ## 分支和提交
 
@@ -66,14 +72,21 @@ git -c safe.directory="C:/Users/honor/Desktop/大二上/数字图像处理" stat
 
 ## 远程推送
 
-远程地址和认证必须由我提供，不能猜测或伪造。获得信息后执行：
+当前远程已经配置为私人仓库 `github-process-maintenance`。后续推送前先检查：
 
 ```powershell
-git remote add origin <GitHub仓库URL>
-git push -u origin main
+git remote -v
+git status --short --branch
+git log --oneline -5
 ```
 
-如果已经存在 `origin`，先查看 `git remote -v`，确认目标后再推送。推送成功后，在项目过程总日志补充仓库 URL、推送时间和对应提交范围。
+确认暂存内容和远程目标后执行：
+
+```powershell
+git push origin main
+```
+
+推送成功后，在项目过程总日志补充对应提交范围。认证必须由我本人完成，不在文档、命令或仓库中保存 Token。
 
 ## 最终提交包
 
