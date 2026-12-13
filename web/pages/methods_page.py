@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pandas as pd
 import streamlit as st
 
@@ -125,6 +127,74 @@ def render() -> None:
 5. 可见表情与表达风格不等于真实心理状态，系统应把“证据 + 可靠性”放在“结论”之前。
         """
     )
+
+    section_title(
+        "原始真实素材现场验收",
+        "入口：图片分析 → 原图上传；演讲训练 → 连续摄像头练习",
+    )
+    st.warning(
+        "CK+ 图片、网页截图裁剪、虚拟摄像头和测试视频都不能冒充原始真实素材。"
+        "勾选只记录人工确认，页面无法自动证明照片来源或摄像头是否为物理设备。"
+    )
+    acceptance_items = (
+        (
+            "original_photo",
+            "已使用手机或相机拍摄的原始照片，而非 CK+、截图裁剪或网络图片",
+        ),
+        (
+            "photo_analysis",
+            "已在“图片分析”中上传该原图并生成最终人脸标注图",
+        ),
+        (
+            "physical_camera",
+            "已允许浏览器访问当前电脑的物理摄像头并完成连续视频录制",
+        ),
+        (
+            "device_confirmed",
+            "已人工确认摄像头画面来自物理设备，而非虚拟摄像头",
+        ),
+        (
+            "camera_analysis",
+            "已分析连续摄像头视频并检查个人基线、强度时间轴和判断可靠性",
+        ),
+        (
+            "failure_recorded",
+            "已记录文件名或拍摄时间，以及权限、检测、对齐或分类失败现象",
+        ),
+    )
+    with st.container(border=True):
+        checked = []
+        for key, label in acceptance_items:
+            checked.append(
+                st.checkbox(
+                    label,
+                    key=f"acceptance_{key}",
+                )
+            )
+        ready = all(checked)
+        if ready:
+            st.success("现场验收清单已全部人工确认。")
+        else:
+            st.info(
+                f"当前确认 {sum(checked)}/{len(checked)} 项，"
+                "未完成项不能写成真实素材验收通过。"
+            )
+        checklist = {
+            "scope": "原始真实照片与物理本地摄像头",
+            "manual_confirmation_only": True,
+            "items": [
+                {"item": label, "confirmed": value}
+                for (_, label), value in zip(acceptance_items, checked)
+            ],
+            "all_confirmed": ready,
+        }
+        st.download_button(
+            "下载现场验收清单",
+            json.dumps(checklist, ensure_ascii=False, indent=2).encode("utf-8"),
+            file_name="speech_mirror_acceptance_checklist.json",
+            mime="application/json",
+            width="content",
+        )
 
     section_title("隐私与运行方式")
     st.markdown(

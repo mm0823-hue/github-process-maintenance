@@ -8,10 +8,12 @@ from typing import Any, Dict, Optional
 import numpy as np
 import streamlit as st
 
+from web.annotations import build_final_annotation
 from web.components import (
     info_note,
     missing_box,
     render_classification_diagnosis,
+    render_final_annotation,
     render_image_export,
     render_intensity_breakdown,
     render_image_metrics,
@@ -255,10 +257,16 @@ def render() -> None:
         st.session_state["image_active_source"] = source
     if source == "CK+ 示例":
         _render_ckplus_picker()
+        st.caption("CK+ 是数据集演示输入，不能替代原始真实照片验收。")
     elif source == "本地上传图片":
         _render_upload_picker()
+        st.caption("本地上传是原始真实照片的验收入口；请使用手机或相机原图，不使用截图裁剪。")
     else:
         _render_camera_picker()
+        st.caption(
+            "摄像头验收入口：浏览器无法自动区分物理摄像头与虚拟设备，"
+            "现场需人工确认设备来源。"
+        )
 
     image: Optional[np.ndarray] = st.session_state.get("image_input")
     meta: Dict[str, Any] = st.session_state.get("image_input_meta", {})
@@ -272,7 +280,12 @@ def render() -> None:
     else:
         preview_column, meta_column = st.columns([1.55, 1])
         with preview_column:
-            st.image(image, caption="当前待分析图像", width="stretch")
+            st.image(
+                image,
+                caption="当前待分析图像",
+                alt="当前待分析的人脸原始图像",
+                width="stretch",
+            )
         with meta_column:
             render_input_meta(meta)
             st.caption(
@@ -303,7 +316,22 @@ def render() -> None:
     if analysis is None:
         return
 
+    if analysis.final_annotation is None and not analysis.final_annotation_warnings:
+        try:
+            annotation = build_final_annotation(analysis)
+            analysis.final_annotation = annotation.image
+            analysis.final_annotation_warnings = annotation.warnings
+        except Exception as exc:
+            analysis.final_annotation_warnings = [
+                f"最终标注图生成失败：{exc}"
+            ]
+
     section_title("完整输出", f"核心耗时 {analysis.elapsed_s or 0:.2f} 秒")
+    section_title(
+        "最终人脸标注图",
+        "直接叠加人脸框、首选类别、置信度、分类状态和融合强度",
+    )
+    render_final_annotation(analysis)
     render_reliability(analysis.reliability)
     st.write("")
     render_image_metrics(analysis)

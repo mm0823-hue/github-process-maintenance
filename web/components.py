@@ -233,6 +233,26 @@ def render_classification_diagnosis(analysis: ImageAnalysis) -> None:
         )
 
 
+def render_final_annotation(analysis: ImageAnalysis) -> None:
+    label = CLASS_NAMES.get(
+        (analysis.label or "").lower(),
+        analysis.label or "类别未返回",
+    )
+    if analysis.final_annotation is None:
+        missing_box(
+            "未生成最终人脸标注图。下方保留原始输入和核心已返回的中间结果。"
+        )
+    else:
+        st.image(
+            analysis.final_annotation,
+            caption="最终人脸标注图：人脸框、首选类别、置信度与融合强度",
+            alt=f"人脸最终标注图，类别为{label}",
+            width="stretch",
+        )
+    for warning in analysis.final_annotation_warnings:
+        st.warning(warning)
+
+
 def render_intensity_breakdown(analysis: ImageAnalysis) -> None:
     parts = analysis.intensity_parts
     if not parts:
@@ -338,7 +358,11 @@ def render_visual_triptych(analysis: ImageAnalysis) -> None:
             if image is None:
                 missing_box("该中间结果未返回。")
             else:
-                st.image(image, width="stretch")
+                st.image(
+                    image,
+                    alt=f"{title}的中间分析结果",
+                    width="stretch",
+                )
 
 
 def _flatten_series(series: List[Dict[str, Any]]) -> pd.DataFrame:

@@ -2,42 +2,68 @@
 
 from __future__ import annotations
 
+import hashlib
 import tempfile
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
-import numpy as np
 import streamlit as st
 
+from web.camera_recorder import (
+    MAX_RECORDING_BYTES,
+    MAX_RECORDING_SECONDS,
+    CameraRecording,
+    decode_recording_payload,
+    render_camera_recorder,
+)
 from web.components import (
     info_note,
     missing_box,
     render_baseline,
     render_events,
-    render_image_metrics,
     render_reliability,
     render_summary,
     render_temporal_export,
     render_timeline,
-    render_visual_triptych,
     section_title,
 )
 from web.contracts import ContractError
 from web.core_adapter import (
     CoreCallError,
     CoreUnavailable,
-    analyze_image,
     analyze_video,
     get_core_status,
 )
-from web.data import decode_image_bytes
 
 
 VIDEO_TYPES = ["mp4", "mov", "avi", "mkv", "webm"]
 
 
-def _video_progress(on_progress: Any) -> None:
-    st.caption("视频将按核心模块的抽帧策略处理；长视频需要等待。")
+def _analyze_video_bytes(
+    content: bytes,
+    suffix: str,
+    sample_fps: float,
+    progress_callback: Any,
+):
+    temp_path: Optional[Path] = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            suffix=suffix or ".webm",
+            delete=False,
+        ) as temporary:
+            temporary.write(content)
+            temp_path = Path(temporary.name)
+        return analyze_video(
+            temp_path,
+            sample_fps=sample_fps,
+            progress_callback=progress_callback,
+        )
+    finally:
+        if temp_path is not None:
+            try:
+                temp_path.unlink()
+            except OSError:
+                pass
 
 
 def _render_temporal_result(payload: Any) -> None:
@@ -79,11 +105,15 @@ def _render_video_mode() -> None:
         "上传本地演讲视频",
         type=VIDEO_TYPES,
         key="speech_video_upload",
-        help="建议正脸、光线稳定、时长 20 秒以上，并包含可识别的个人基线区间。",
+        help=(
+            "建议正脸、人脸在画面中占据较大比例、光线稳定、"
+            "时长 20 秒以上，并包含可识别的个人基线区间。"
+        ),
     )
     if uploaded is None:
         missing_box(
             "尚未选择视频。上传后可先播放预览，再由核心模块抽帧处理。"
+            "拍摄时请让人脸在画面中占据较大比例；太远的全身构图可能降低检测稳定性。"
             "视频分析页才具备个人基线、强度曲线、问题片段和时间轴输出。"
         )
         return
@@ -127,18 +157,12 @@ def _render_video_mode() -> None:
         )
         status_line.caption(message)
 
-    temp_path: Optional[Path] = None
     try:
-        with tempfile.NamedTemporaryFile(
-            suffix=Path(uploaded.name).suffix or ".mp4",
-            delete=False,
-        ) as temporary:
-            temporary.write(content)
-            temp_path = Path(temporary.name)
-        analysis = analyze_video(
-            temp_path,
-            sample_fps=sample_fps,
-            progress_callback=on_progress,
+        analysis = _analyze_video_bytes(
+            content,
+            Path(uploaded.name).suffix or ".mp4",
+            sample_fps,
+            on_progress,
         )
     except (CoreUnavailable, CoreCallError, ContractError, ValueError, OSError) as exc:
         progress.empty()
@@ -157,13 +181,6 @@ def _render_video_mode() -> None:
         status_line.empty()
         st.error(f"视频分析出现未预期错误：{exc}")
         return
-    finally:
-        if temp_path is not None:
-            try:
-                temp_path.unlink()
-            except OSError:
-                pass
-
     progress.progress(1.0, text="视频分析完成")
     st.session_state["speech_video_result"] = analysis
 
@@ -173,93 +190,178 @@ def _render_video_mode() -> None:
 
 def _render_camera_mode() -> None:
     info_note(
-        "摄像头拍照是 P0 单帧检查：显示当前可见表情、概率、强度、质量和可靠性。"
-        "个人基线、强度曲线与时间轴需要可追溯的视频序列；页面不会用单张照片伪造时序结论。"
+        "连续摄像头练习会请求当前浏览器的摄像头和麦克风，录成一段最长 60 秒的视频，"
+        "再复用现有视频分析链路生成个人基线、强度曲线、问题片段和时间轴。"
+        "它不等同于“上传视频”别名，也不是单张拍照。"
+        "录制时请靠近镜头并让人脸占据较大画面比例。"
     )
-    captured = st.camera_input(
-        "采集当前画面",
-        key="speech_camera",
-        help="允许浏览器访问摄像头后拍照；图像只在本地应用中处理。",
+    st.caption(
+        "推荐使用最新版 Chrome、Edge 或 Firefox，并通过 localhost 打开。"
+        "录制原片不会写入项目目录；分析时只创建临时文件，并在 finally 中删除。"
     )
-    if captured is None:
-        missing_box("尚未采集画面。拍照后可进行单帧快速检查。")
+
+    reset_token = int(st.session_state.get("speech_camera_recorder_reset", 0))
+    recording = st.session_state.get("speech_camera_recording")
+    if not isinstance(recording, CameraRecording):
+        component_key = f"speech_camera_recorder_{reset_token}"
+        recorder_result = render_camera_recorder(
+            key=component_key,
+            max_seconds=MAX_RECORDING_SECONDS,
+            max_bytes=MAX_RECORDING_BYTES,
+        )
+
+        error_payload = getattr(recorder_result, "error", None)
+        if error_payload:
+            if isinstance(error_payload, dict):
+                message = str(error_payload.get("message") or "摄像头录制失败")
+            else:
+                message = str(error_payload)
+            st.session_state["speech_camera_recorder_error"] = message
+            st.error(message)
+
+        recorded_payload = getattr(recorder_result, "recorded", None)
+        if recorded_payload:
+            try:
+                recording = decode_recording_payload(
+                    recorded_payload,
+                    max_bytes=MAX_RECORDING_BYTES,
+                )
+            except ValueError as exc:
+                st.session_state["speech_camera_recorder_error"] = str(exc)
+                st.error(str(exc))
+            else:
+                recording_id = hashlib.sha1(recording.content).hexdigest()
+                previous = st.session_state.get("speech_camera_recording")
+                previous_id = (
+                    hashlib.sha1(previous.content).hexdigest()
+                    if isinstance(previous, CameraRecording)
+                    else None
+                )
+                if previous_id != recording_id:
+                    st.session_state.pop("speech_camera_result", None)
+                st.session_state["speech_camera_recording"] = recording
+                st.session_state["speech_camera_recording_id"] = recording_id
+                st.session_state.pop("speech_camera_recorder_error", None)
+
+    recording = st.session_state.get("speech_camera_recording")
+    stored_error = st.session_state.get("speech_camera_recorder_error")
+    if stored_error:
+        st.error(str(stored_error))
+
+    if not isinstance(recording, CameraRecording):
+        missing_box(
+            "尚未得到录制视频。允许浏览器权限后点击“开始录制”，停止后视频会在此预览。"
+        )
         return
 
-    try:
-        image = decode_image_bytes(captured.getvalue())
-    except Exception as exc:
-        st.error(f"摄像头照片无法解码：{exc}")
-        return
-    st.image(image, caption="摄像头输入预览", width="stretch")
+    section_title("录制视频回放", "确认画面与声音后再进入视频分析")
+    st.video(
+        recording.content,
+        alt="连续摄像头练习录制视频回放",
+    )
+    st.table(
+        {
+            "MIME": recording.mime_type,
+            "时长": f"{recording.duration_seconds:.2f} 秒",
+            "大小": f"{recording.size_bytes / 1024 / 1024:.2f} MB",
+            "音频": "可用" if recording.audio_available else "不可用（仅视频）",
+            "停止方式": "达到 60 秒自动停止" if recording.auto_stopped else "手动停止",
+        }
+    )
+    if not recording.audio_available:
+        st.warning("麦克风不可用，已使用仅视频录制。时序分析不依赖音频。")
+    if recording.auto_stopped:
+        st.info("录制已达到 60 秒上限并自动停止。")
+    for warning in recording.warnings:
+        st.warning(warning)
 
+    sample_fps = st.slider(
+        "摄像头视频抽帧频率（FPS）",
+        min_value=0.5,
+        max_value=5.0,
+        value=2.0,
+        step=0.5,
+        key="camera_video_sample_fps",
+        help="降低抽帧频率可减少处理时间；当前视频仍是完整录制结果。",
+    )
     status = get_core_status()
     if not status.available:
         st.warning(
-            f"核心算法尚未接通：{status.detail}。当前只展示摄像头预览。"
+            f"核心算法尚未接通：{status.detail}。录制视频仍可预览，但无法生成时序结果。"
         )
 
-    if not st.button(
-        "分析当前画面",
-        type="primary",
-        width="stretch",
-        key="run_camera_frame",
-    ):
-        return
-
-    progress = st.progress(0.0, text="准备单帧检查")
-
-    def on_progress(value: float, message: str) -> None:
-        progress.progress(
-            min(max(float(value), 0.0), 1.0),
-            text=message,
+    action_column, reset_column = st.columns(2)
+    with action_column:
+        analyze_clicked = st.button(
+            "分析录制视频",
+            type="primary",
+            width="stretch",
+            key="run_recorded_camera_video",
         )
-
-    try:
-        analysis = analyze_image(
-            image,
-            context={
-                "schema_version": 1,
-                "input_source": "camera_photo",
-                "temporal": False,
-            },
-            progress_callback=on_progress,
+    with reset_column:
+        reset_clicked = st.button(
+            "重新录制",
+            width="stretch",
+            key="reset_recorded_camera_video",
         )
-    except (CoreUnavailable, CoreCallError, ContractError, ValueError) as exc:
-        progress.empty()
-        st.error(str(exc))
-        return
-    except Exception as exc:
-        progress.empty()
-        st.error(f"摄像头单帧分析出现未预期错误：{exc}")
-        return
+    if reset_clicked:
+        for key in (
+            "speech_camera_recording",
+            "speech_camera_recording_id",
+            "speech_camera_result",
+            "speech_camera_recorder_error",
+        ):
+            st.session_state.pop(key, None)
+        st.session_state["speech_camera_recorder_reset"] = reset_token + 1
+        st.rerun()
 
-    progress.progress(1.0, text="单帧检查完成")
-    st.session_state["speech_camera_result"] = analysis
+    if analyze_clicked:
+        progress = st.progress(0.0, text="准备分析录制视频")
+        status_line = st.empty()
 
-    section_title("当前画面输出")
-    render_reliability(analysis.reliability)
-    st.write("")
-    render_image_metrics(analysis)
-    render_visual_triptych(analysis)
+        def on_progress(value: float, message: str) -> None:
+            progress.progress(
+                min(max(float(value), 0.0), 1.0),
+                text=message,
+            )
+            status_line.caption(message)
 
-    section_title("当前时序能力说明")
-    baseline_column, timeline_column = st.columns(2)
-    with baseline_column:
-        missing_box("单张照片不足以建立连续个人基线。")
-    with timeline_column:
-        missing_box("单张照片不生成强度曲线或问题片段时间轴。")
+        try:
+            analysis = _analyze_video_bytes(
+                recording.content,
+                recording.suffix,
+                sample_fps,
+                on_progress,
+            )
+        except (
+            CoreUnavailable,
+            CoreCallError,
+            ContractError,
+            ValueError,
+            OSError,
+        ) as exc:
+            progress.empty()
+            status_line.empty()
+            st.error(str(exc))
+        except Exception as exc:
+            progress.empty()
+            status_line.empty()
+            st.error(f"录制视频分析出现未预期错误：{exc}")
+        else:
+            progress.progress(1.0, text="录制视频分析完成")
+            st.session_state["speech_camera_result"] = analysis
 
-    info_note(
-        "若要查看个人基线、完整强度曲线、问题片段和训练摘要，请在“上传视频分析”中"
-        "输入一段连续演讲视频。连续摄像头流属于 P1，在 P0 全部稳定后再启用。"
-    )
+    analysis = st.session_state.get("speech_camera_result")
+    if analysis is not None:
+        st.write("")
+        _render_temporal_result(analysis)
 
 
 def render() -> None:
-    section_title("演讲训练输入", "本地上传视频 / 本地摄像头拍照")
+    section_title("演讲训练输入", "本地上传视频 / 连续摄像头练习")
     mode = st.radio(
         "输入模式",
-        ["上传视频分析", "摄像头单张检查"],
+        ["上传视频分析", "连续摄像头练习"],
         horizontal=True,
         key="speech_mode",
         label_visibility="collapsed",

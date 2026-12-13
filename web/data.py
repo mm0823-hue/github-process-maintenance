@@ -33,14 +33,15 @@ CKPLUS_ZIP_CANDIDATES = (
 )
 RESULTS_DIR = PROJECT_ROOT / "experiments" / "results"
 
-IMAGE_KEYS = {
+IMAGE_KEYS = (
     "original",
     "face_box",
     "landmarks",
     "aligned_face",
+    "final_annotation",
     "input_preview",
     "annotated",
-}
+)
 
 
 def find_ckplus_zip() -> Optional[Path]:

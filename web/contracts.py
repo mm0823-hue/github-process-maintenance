@@ -28,6 +28,9 @@ class ImageAnalysis:
     face_box: Any = None
     landmarks: Any = None
     aligned_face: Any = None
+    final_annotation: Any = None
+    final_annotation_warnings: List[str] = field(default_factory=list)
+    face_box_coordinates: Optional[Tuple[float, float, float, float]] = None
     label: Optional[str] = None
     top_label: Optional[str] = None
     classification_status: str = "未返回"
@@ -87,6 +90,17 @@ def _optional_str(value: Any) -> Optional[str]:
         return None
     text = str(value).strip()
     return text or None
+
+
+def _box_coordinates(value: Any) -> Optional[Tuple[float, float, float, float]]:
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        if len(value) < 4:
+            return None
+        numbers = tuple(_optional_float(item) for item in value[:4])
+        if any(item is None for item in numbers):
+            return None
+        return tuple(float(item) for item in numbers)  # type: ignore[return-value]
+    return None
 
 
 def _probabilities(value: Any) -> Dict[str, float]:
@@ -214,6 +228,16 @@ def normalize_image_analysis(payload: Any, original: Any = None) -> ImageAnalysi
         aligned_face=visuals.get(
             "aligned_face",
             _get(payload, "aligned_face", "aligned_image"),
+        ),
+        face_box_coordinates=_box_coordinates(
+            _get(
+                payload,
+                "meta.face.box",
+                "face.box",
+                "face_box.coordinates",
+                "bbox",
+                "box",
+            )
         ),
         label=top_label or raw_label,
         top_label=top_label,
