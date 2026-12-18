@@ -18,6 +18,136 @@ from web.data import (
     scan_result_files,
 )
 
+INTENSITY_SUMMARY_PATH = RESULTS_DIR / "intensity" / "intensity_summary.json"
+INTENSITY_DETAILS_PATH = RESULTS_DIR / "intensity" / "intensity_metrics.json"
+
+
+def _intensity_metric_items(payload: Dict[str, Any]) -> list[tuple[str, str, str]]:
+    items: list[tuple[str, str, str]] = []
+
+    finite_count = payload.get("finite_spearman_count")
+    sequence_count = payload.get("sequence_count")
+    if finite_count is not None and sequence_count is not None:
+        items.append(
+            (
+                "有效测试序列",
+                f"{int(finite_count)} / {int(sequence_count)}",
+                "全部序列均可计算排序相关",
+            )
+        )
+    elif sequence_count is not None:
+        items.append(
+            (
+                "测试序列",
+                str(int(sequence_count)),
+                "按受试者隔离的CK+测试序列",
+            )
+        )
+
+    mean_spearman = payload.get("mean_spearman")
+    if mean_spearman is not None:
+        items.append(
+            (
+                "平均 Spearman",
+                format_number(mean_spearman, digits=5),
+                "主指标：序列排序一致性",
+            )
+        )
+
+    median_spearman = payload.get("median_spearman")
+    if median_spearman is not None:
+        items.append(
+            (
+                "中位数 Spearman",
+                format_number(median_spearman, digits=5),
+                "多数序列的排序水平",
+            )
+        )
+
+    min_spearman = payload.get("min_spearman")
+    if min_spearman is not None:
+        items.append(
+            (
+                "最差序列",
+                format_number(min_spearman, digits=5),
+                "负值表示与序列弱标签反向",
+            )
+        )
+
+    max_spearman = payload.get("max_spearman")
+    if max_spearman is not None:
+        items.append(
+            (
+                "最好序列",
+                format_number(max_spearman, digits=5),
+                "理想匹配的参考边界",
+            )
+        )
+
+    pairwise = payload.get("mean_pairwise_consistency")
+    if pairwise is not None:
+        items.append(
+            (
+                "成对排序一致率",
+                format_number(pairwise, digits=5),
+                "可比较帧对中，高低顺序一致的比例",
+            )
+        )
+    return items
+
+
+def _load_intensity_overview() -> Optional[Dict[str, Any]]:
+    if not INTENSITY_SUMMARY_PATH.is_file():
+        return None
+    summary = read_result_file(INTENSITY_SUMMARY_PATH)
+    if not isinstance(summary, dict):
+        return None
+    combined = dict(summary)
+    if INTENSITY_DETAILS_PATH.is_file():
+        details = read_result_file(INTENSITY_DETAILS_PATH)
+        if isinstance(details, dict):
+            combined = {**details, **summary}
+    return combined
+
+
+def _render_intensity_summary(payload: Dict[str, Any]) -> bool:
+    items = _intensity_metric_items(payload)
+    if not items:
+        return False
+
+    for offset in range(0, len(items), 3):
+        row_items = items[offset : offset + 3]
+        columns = st.columns(len(row_items))
+        for column, (label, value, note) in zip(columns, row_items):
+            with column:
+                metric_card(label, value, note)
+
+    st.caption(
+        "评价目标为CK+序列位置弱标签，只衡量预测强度的排序一致性，"
+        "不代表人工逐帧强度真值或心理状态。"
+    )
+
+    sequences = payload.get("sequences")
+    if isinstance(sequences, list) and sequences:
+        with st.expander("查看测试集逐序列结果"):
+            frame = pd.DataFrame(sequences)
+            frame = frame.rename(
+                columns={
+                    "subject": "受试者",
+                    "sequence": "序列",
+                    "emotion": "表情",
+                    "spearman": "Spearman",
+                    "pairwise_consistency": "成对一致率",
+                }
+            )
+            st.dataframe(
+                frame,
+                hide_index=True,
+                width="stretch",
+                alt="CK+测试集逐序列强度排序评价结果",
+            )
+    return True
+
 
 def _walk(value: Any) -> Iterable[Tuple[str, Any]]:
     if isinstance(value, dict):
@@ -157,6 +287,10 @@ def _render_domain_alignment_experiment(payload: Dict[str, Any]) -> bool:
 
 
 def _render_mapping(payload: Dict[str, Any]) -> None:
+    if _render_intensity_summary(payload):
+        with st.expander("查看完整原始结果"):
+            st.json(payload)
+        return
     if _render_domain_alignment_experiment(payload):
         return
 
@@ -302,6 +436,15 @@ def render() -> None:
         "分类采用按受试者划分，避免同一人同时进入训练与测试。"
         "CK+ 不提供直接表情强度真值，强度指标必须表述为序列弱监督代理评价。"
     )
+
+    intensity_overview = _load_intensity_overview()
+    if intensity_overview is not None:
+        section_title(
+            "良好要求：CK+测试集强度估计性能",
+            "直接展示已生成的强度评价结果，不修改或补写实验数字",
+        )
+        _render_intensity_summary(intensity_overview)
+        st.write("")
 
     data_column, result_column = st.columns([1, 1.4])
     with data_column:

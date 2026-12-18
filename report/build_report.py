@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPORT_DIR = ROOT / "report"
 ASSET_DIR = ROOT / "docs" / "report-assets"
 SOURCE_MD = REPORT_DIR / "实验报告_初稿.md"
-OUTPUT_DOCX = REPORT_DIR / "实验报告_修订版.docx"
+OUTPUT_DOCX = REPORT_DIR / "实验报告_最终版_20261213.docx"
 EMOTION_ZIP = ROOT / "CK+" / "data" / "Emotion_labels.zip"
 FIRST_IMAGE_DIR = ROOT / "experiments" / "results" / "first_ckplus_image"
 CLASSIFIER_METRICS = (
@@ -448,10 +448,8 @@ def _generate_first_image_figure(path: Path):
 
 
 def _generate_confusion_figure(path: Path):
-    with CLASSIFIER_METRICS.open(encoding="utf-8") as handle:
-        old_payload = json.load(handle)["test"]
     with DOMAIN_ALIGNED_METRICS.open(encoding="utf-8") as handle:
-        new_payload = json.load(handle)["selected_test"]
+        payload = json.load(handle)["selected_test"]
     labels_en = ["anger", "contempt", "disgust", "fear", "happy", "sad", "surprise"]
     labels_zh = {
         "anger": "愤怒",
@@ -462,115 +460,76 @@ def _generate_confusion_figure(path: Path):
         "sad": "悲伤",
         "surprise": "惊讶",
     }
-    old_matrix = old_payload["confusion_matrix"]
-    new_matrix = new_payload["confusion_matrix"]
+    matrix = payload["confusion_matrix"]
     palette = ["#F5F8FB", "#DCE8F4", "#BDD3EA", "#94B7DC", "#648EBB", "#315B89"]
-    maximum = max(
-        max(max(row) for row in old_matrix),
-        max(max(row) for row in new_matrix),
-    )
-    canvas = Image.new("RGB", (2600, 1570), "white")
+    maximum = max(max(row) for row in matrix)
+    canvas = Image.new("RGB", (1900, 1740), "white")
     draw = ImageDraw.Draw(canvas)
-
-    def draw_matrix(
-        matrix,
-        left: int,
-        title: str,
-        metric_text: str,
-    ) -> None:
-        top = 305
-        cell = 130
-        grid_right = left + cell * len(labels_en)
-        grid_bottom = top + cell * len(labels_en)
-        draw.text(
-            (left + (grid_right - left) / 2, 105),
-            title,
-            font=_font(34, bold=True),
-            fill="#111111",
-            anchor="ma",
-        )
-        draw.text(
-            (left + (grid_right - left) / 2, 160),
-            metric_text,
-            font=_font(25, bold=True),
-            fill="#334155",
-            anchor="ma",
-        )
-        draw.text(
-            (left + (grid_right - left) / 2, 220),
-            "预测类别",
-            font=_font(25, bold=True),
-            fill="#111111",
-            anchor="ma",
-        )
-        draw.text(
-            (left - 215, top + (grid_bottom - top) / 2),
-            "真实类别",
-            font=_font(25, bold=True),
-            fill="#111111",
-            anchor="lm",
-        )
-        for col, label in enumerate(labels_en):
-            draw.text(
-                (left + cell * (col + 0.5), 270),
-                labels_zh[label],
-                font=_font(22, bold=True),
-                fill="#111111",
-                anchor="ma",
-            )
-        for row, label in enumerate(labels_en):
-            draw.text(
-                (left - 22, top + cell * (row + 0.5)),
-                labels_zh[label],
-                font=_font(22, bold=True),
-                fill="#111111",
-                anchor="rm",
-            )
-        for row, values in enumerate(matrix):
-            for col, value in enumerate(values):
-                ratio = float(value) / max(1, maximum)
-                color = palette[
-                    min(len(palette) - 1, int(ratio * (len(palette) - 1)))
-                ]
-                x1 = left + col * cell
-                y1 = top + row * cell
-                draw.rectangle(
-                    [x1, y1, x1 + cell, y1 + cell],
-                    fill=color,
-                    outline="#FFFFFF",
-                    width=3,
-                )
-                draw.text(
-                    (x1 + cell / 2, y1 + cell / 2),
-                    str(value),
-                    font=_font(28, bold=True),
-                    fill="#FFFFFF" if value >= 6 else "#111111",
-                    anchor="mm",
-                )
-        draw.rectangle(
-            [left, top, grid_right, grid_bottom],
-            outline="#5F6B76",
-            width=3,
-        )
-
-    draw_matrix(
-        old_matrix,
-        340,
-        "旧模型",
-        "Accuracy 0.4000  ·  Macro-F1 0.2456",
-    )
-    draw_matrix(
-        new_matrix,
-        1540,
-        "dlib 域一致改进模型",
-        "Accuracy 0.9429  ·  Macro-F1 0.9189",
-    )
+    left, top = 390, 250
+    cell = 180
+    grid_right = left + cell * len(labels_en)
+    grid_bottom = top + cell * len(labels_en)
     draw.text(
-        (1300, 1280),
-        "两组均为 35 个受试者隔离测试序列；颜色按两组共同最大值归一化",
-        font=_font(25),
+        (left + (grid_right - left) / 2, 70),
+        "预测类别",
+        font=_font(32, bold=True),
         fill="#111111",
         anchor="ma",
+    )
+    draw.text(
+        (48, top + (grid_bottom - top) / 2),
+        "真实类别",
+        font=_font(32, bold=True),
+        fill="#111111",
+        anchor="lm",
+    )
+    for col, label in enumerate(labels_en):
+        draw.text(
+            (left + cell * (col + 0.5), 200),
+            labels_zh[label],
+            font=_font(27, bold=True),
+            fill="#111111",
+            anchor="ma",
+        )
+    for row, label in enumerate(labels_en):
+        draw.text(
+            (left - 30, top + cell * (row + 0.5)),
+            labels_zh[label],
+            font=_font(27, bold=True),
+            fill="#111111",
+            anchor="rm",
+        )
+    for row, values in enumerate(matrix):
+        for col, value in enumerate(values):
+            ratio = float(value) / max(1, maximum)
+            color = palette[
+                min(len(palette) - 1, int(ratio * (len(palette) - 1)))
+            ]
+            x1 = left + col * cell
+            y1 = top + row * cell
+            draw.rectangle(
+                [x1, y1, x1 + cell, y1 + cell],
+                fill=color,
+                outline="#FFFFFF",
+                width=4,
+            )
+            draw.text(
+                (x1 + cell / 2, y1 + cell / 2),
+                str(value),
+                font=_font(34, bold=True),
+                fill="#FFFFFF" if value >= 7 else "#111111",
+                anchor="mm",
+            )
+    draw.rectangle(
+        [left, top, grid_right, grid_bottom],
+        outline="#5F6B76",
+        width=3,
+    )
+    draw.text(
+        (left, grid_bottom + 50),
+        "dlib 域一致改进模型：Accuracy 0.9429  ·  Macro-F1 0.9189  ·  35 个测试序列",
+        font=_font(28, bold=True),
+        fill="#111111",
     )
     canvas.save(path, dpi=(300, 300))
 
@@ -755,11 +714,20 @@ def _ensure_assets():
     code_classifier = ASSET_DIR / "code_classifier.png"
     code_intensity = ASSET_DIR / "code_intensity.png"
     code_temporal = ASSET_DIR / "code_temporal_reliability.png"
+    code_final_annotation = ASSET_DIR / "code_final_annotation.png"
+    code_camera = ASSET_DIR / "code_camera.png"
     web_image = ASSET_DIR / "web_image_result.png"
     web_speech = ASSET_DIR / "web_speech_result.png"
     web_evaluation = ASSET_DIR / "web_evaluation_result.png"
     web_methods = ASSET_DIR / "web_methods_result.png"
-    ai_interaction = ASSET_DIR / "ai_interaction.png"
+    ai_selection = ASSET_DIR / "ai_selection.png"
+    ai_spearman = ASSET_DIR / "ai_spearman.png"
+    ai_dlib = ASSET_DIR / "ai_dlib.png"
+    ai_issue_confidence = ASSET_DIR / "ai_issue_confidence.png"
+    ai_issue_domain = ASSET_DIR / "ai_issue_domain.png"
+    ai_issue_annotation = ASSET_DIR / "ai_issue_annotation.png"
+    ai_issue_small_face = ASSET_DIR / "ai_issue_small_face.png"
+    ai_issue_camera = ASSET_DIR / "ai_issue_camera.png"
     _generate_flowchart(flow)
     _generate_ckplus_chart(counts)
     _generate_first_image_figure(first_image)
@@ -779,11 +747,20 @@ def _ensure_assets():
         "code_classifier": code_classifier,
         "code_intensity": code_intensity,
         "code_temporal_reliability": code_temporal,
+        "code_final_annotation": code_final_annotation,
+        "code_camera": code_camera,
         "web_image": web_image,
         "web_speech": web_speech,
         "web_evaluation": web_evaluation,
         "web_methods": web_methods,
-        "ai_interaction": ai_interaction,
+        "ai_selection": ai_selection,
+        "ai_spearman": ai_spearman,
+        "ai_dlib": ai_dlib,
+        "ai_issue_confidence": ai_issue_confidence,
+        "ai_issue_domain": ai_issue_domain,
+        "ai_issue_annotation": ai_issue_annotation,
+        "ai_issue_small_face": ai_issue_small_face,
+        "ai_issue_camera": ai_issue_camera,
     }
 
 
@@ -857,6 +834,12 @@ def _table_widths(rows: list[list[str]]) -> list[float]:
 
 
 def _add_figure(document: Document, path: Path, caption: str, width_inches: float):
+    with Image.open(path) as image:
+        pixel_width, pixel_height = image.size
+    rendered_height = width_inches * pixel_height / max(1, pixel_width)
+    if rendered_height > 8.25:
+        width_inches = 8.25 * pixel_width / max(1, pixel_height)
+
     paragraph = document.add_paragraph()
     paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
     paragraph.paragraph_format.first_line_indent = Pt(0)
@@ -982,6 +965,17 @@ def _build_document(assets: dict[str, Path]):
 
     index = 0
     paragraph_buffer: list[str] = []
+    figure_number = 0
+
+    def add_figure(key: str, caption: str, width_inches: float):
+        nonlocal figure_number
+        figure_number += 1
+        _add_figure(
+            document,
+            assets[key],
+            f"图 {figure_number}  {caption}",
+            width_inches,
+        )
 
     def flush_paragraph():
         if not paragraph_buffer:
@@ -1008,125 +1002,113 @@ def _build_document(assets: dict[str, Path]):
         if line.startswith("{{FIGURE:"):
             flush_paragraph()
             name = line[len("{{FIGURE:") : -2]
-            if name == "flow":
-                _add_figure(
-                    document,
-                    assets["flow"],
-                    "图 1  演讲之镜系统总体流程",
-                    6.35,
-                )
-            elif name == "ckplus":
-                _add_figure(
-                    document,
-                    assets["ckplus"],
-                    "图 2  CK+ 七类表情序列数量（本地标签文件统计）",
-                    6.20,
-                )
-            elif name == "first_ckplus":
-                _add_figure(
-                    document,
-                    assets["first_ckplus"],
-                    "图 4  CK+ 首图的人脸框、68 点与对齐结果",
-                    6.55,
-                )
-            elif name == "code_quality":
-                _add_figure(
-                    document,
-                    assets["code_quality"],
-                    "图 3  图像质量统计与 Laplacian 清晰度检测代码",
-                    6.20,
-                )
-            elif name == "code_face_align":
-                _add_figure(
-                    document,
-                    assets["code_face_align"],
-                    "图 5  dlib 人脸检测、68 点检测与双眼对齐代码",
-                    6.45,
-                )
-            elif name == "code_features":
-                _add_figure(
-                    document,
-                    assets["code_features"],
-                    "图 6  HOG、LBP 与几何特征代码",
-                    6.00,
-                )
-            elif name == "code_classifier":
-                _add_figure(
-                    document,
-                    assets["code_classifier"],
-                    "图 7  表情 SVM 推理与置信度门控代码",
+            figures = {
+                "ai_selection": (
+                    "选题阶段关于演讲表达训练与解释边界的 AI 对话",
                     6.30,
-                )
-            elif name == "code_intensity":
-                _add_figure(
-                    document,
-                    assets["code_intensity"],
-                    "图 8  弱监督标签、随机森林强度与融合代码",
+                ),
+                "flow": ("演讲之镜系统总体流程", 6.35),
+                "ai_dlib": (
+                    "使用 dlib 的来源、兼容性以及本人工作边界讨论",
+                    6.10,
+                ),
+                "ckplus": (
+                    "CK+ 七类表情序列数量（本地标签文件统计）",
+                    6.20,
+                ),
+                "code_quality": (
+                    "图像质量统计与 Laplacian 清晰度检测代码",
+                    6.20,
+                ),
+                "first_ckplus": (
+                    "CK+ 首图的人脸框、68 点与对齐结果",
+                    6.55,
+                ),
+                "code_face_align": (
+                    "dlib 人脸检测、68 点检测与双眼对齐代码",
                     6.45,
-                )
-            elif name == "confusion":
-                _add_figure(
-                    document,
-                    assets["confusion"],
-                    "图 12  旧模型与 dlib 域一致改进模型的七类测试混淆矩阵",
-                    6.40,
-                )
-            elif name == "intensity_spearman":
-                _add_figure(
-                    document,
-                    assets["intensity_spearman"],
-                    "图 9  35 条测试序列的弱强度 Spearman 分布",
+                ),
+                "code_features": (
+                    "HOG、LBP 与几何特征代码",
+                    6.00,
+                ),
+                "code_classifier": (
+                    "表情 SVM 推理、置信度与不确定状态代码",
+                    6.30,
+                ),
+                "code_final_annotation": (
+                    "最终人脸标注图的绘制代码",
+                    6.30,
+                ),
+                "ai_spearman": (
+                    "强度估计指标选择与 Spearman 适用性讨论",
+                    6.10,
+                ),
+                "code_intensity": (
+                    "弱监督标签、随机森林强度与融合代码",
+                    6.45,
+                ),
+                "intensity_spearman": (
+                    "35 条测试序列的弱强度 Spearman 分布",
                     6.35,
-                )
-            elif name == "code_temporal_reliability":
-                _add_figure(
-                    document,
-                    assets["code_temporal_reliability"],
-                    "图 10  个人稳健基线与可靠性门控代码",
+                ),
+                "code_camera": (
+                    "连续摄像头录制组件与 CCv2 注册代码",
+                    6.35,
+                ),
+                "code_temporal_reliability": (
+                    "个人稳健基线与可靠性门控代码",
                     6.45,
-                )
-            elif name == "temporal_ablation":
-                _add_figure(
-                    document,
-                    assets["temporal_ablation"],
-                    "图 11  四种时序处理策略的 CK+ 弱标签代理比较",
+                ),
+                "temporal_ablation": (
+                    "四种时序处理策略的 CK+ 弱标签代理比较",
                     5.60,
-                )
-            elif name == "web_image":
-                _add_figure(
-                    document,
-                    assets["web_image"],
-                    "图 13  图片分析页的 CK+ 示例与完整输出",
+                ),
+                "ai_issue_confidence": (
+                    "低置信度时类别与状态混用问题的咨询",
+                    6.15,
+                ),
+                "ai_issue_domain": (
+                    "真实照片误判与输入域差异问题的咨询",
+                    6.15,
+                ),
+                "ai_issue_annotation": (
+                    "图片缺少类别、置信度和强度标注问题的咨询",
+                    6.15,
+                ),
+                "ai_issue_small_face": (
+                    "小尺度人脸与低质量视频可靠性问题的咨询",
+                    5.90,
+                ),
+                "ai_issue_camera": (
+                    "摄像头单张模式改为连续录像的咨询",
+                    6.15,
+                ),
+                "confusion": (
+                    "dlib 域一致改进模型的七类测试混淆矩阵",
+                    5.45,
+                ),
+                "web_image": (
+                    "图片分析页的 CK+ 示例与完整输出",
                     6.45,
-                )
-            elif name == "web_speech":
-                _add_figure(
-                    document,
-                    assets["web_speech"],
-                    "图 14  演讲训练页的短测试视频、基线与强度曲线",
+                ),
+                "web_speech": (
+                    "演讲训练页的短测试视频、基线与强度曲线",
                     6.45,
-                )
-            elif name == "web_evaluation":
-                _add_figure(
-                    document,
-                    assets["web_evaluation"],
-                    "图 15  CK+ 评价页的分类指标与混淆矩阵",
+                ),
+                "web_evaluation": (
+                    "CK+ 评价页的分类指标与混淆矩阵",
                     6.45,
-                )
-            elif name == "web_methods":
-                _add_figure(
-                    document,
-                    assets["web_methods"],
-                    "图 16  方法与失败案例页的课程知识和外部模块边界",
+                ),
+                "web_methods": (
+                    "方法与失败案例页的课程知识和外部模块边界",
                     6.45,
-                )
-            elif name == "ai_interaction":
-                _add_figure(
-                    document,
-                    assets["ai_interaction"],
-                    "图 17  根据项目对话记录整理的 AI 协作交流摘录",
-                    6.35,
-                )
+                ),
+            }
+            if name not in figures:
+                raise KeyError(f"Unknown report figure: {name}")
+            caption, width = figures[name]
+            add_figure(name, caption, width)
             index += 1
             continue
         if line.startswith("|"):

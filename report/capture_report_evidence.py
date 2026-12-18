@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Iterable, Sequence
 
 import cv2
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 from playwright.sync_api import Page, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,6 +24,7 @@ from src.ckplus import load_ckplus_catalog, read_ckplus_image
 ASSET_DIR = ROOT / "docs" / "report-assets"
 CHROME = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 APP_URL = "http://127.0.0.1:8501"
+SCREENSHOT_ROOT = Path(r"C:\Users\honor\Desktop\截图")
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -136,6 +137,20 @@ def create_code_snapshots() -> None:
                 221,
             )
         ],
+        "code_final_annotation.png": [
+            (
+                "最终人脸标注：人脸框、类别、置信度、状态与融合强度",
+                ROOT / "web" / "annotations.py",
+                84,
+                128,
+            ),
+            (
+                "类别、置信度、强度文本面板与高对比背景",
+                ROOT / "web" / "annotations.py",
+                145,
+                181,
+            ),
+        ],
         "code_intensity.png": [
             (
                 "CK+ 序列位置弱标签与随机森林特征",
@@ -162,6 +177,20 @@ def create_code_snapshots() -> None:
                 ROOT / "src" / "reliability.py",
                 8,
                 39,
+            ),
+        ],
+        "code_camera.png": [
+            (
+                "连续摄像头权限、MediaRecorder 与分块录制",
+                ROOT / "web" / "camera_recorder.py",
+                331,
+                374,
+            ),
+            (
+                "Streamlit CCv2 组件注册",
+                ROOT / "web" / "camera_recorder.py",
+                423,
+                429,
             ),
         ],
     }
@@ -253,9 +282,10 @@ def create_web_screenshots(app_url: str) -> None:
             _wait_for_text(page, "CK+ 示例已载入")
             page.get_by_role("button", name="运行图片分析").click()
             _wait_for_text(page, "完整输出")
+            _wait_for_text(page, "最终人脸标注图")
             _scroll_and_shot(
                 page,
-                "完整输出",
+                "最终人脸标注图",
                 ASSET_DIR / "web_image_result.png",
             )
 
@@ -436,9 +466,110 @@ def create_ai_dialogue_figure() -> None:
     print("ai screenshot: ai_interaction.png")
 
 
+def _trim_screenshot(image: Image.Image, padding: int = 18) -> Image.Image:
+    image = ImageOps.exif_transpose(image).convert("RGB")
+    grayscale = image.convert("L")
+    content_mask = grayscale.point(lambda value: 0 if value >= 247 else 255)
+    bbox = content_mask.getbbox()
+    if bbox is None:
+        return image
+    left, top, right, bottom = bbox
+    return image.crop(
+        (
+            max(0, left - padding),
+            max(0, top - padding),
+            min(image.width, right + padding),
+            min(image.height, bottom + padding),
+        )
+    )
+
+
+def _stack_screenshot_panels(
+    sources: Sequence[Path],
+    output: Path,
+    target_width: int = 1800,
+    gap: int = 30,
+) -> None:
+    panels = [_trim_screenshot(Image.open(path)) for path in sources]
+    if not panels:
+        raise ValueError("At least one screenshot is required")
+
+    canvas_width = min(target_width, max(1200, max(panel.width for panel in panels)))
+    scaled: list[Image.Image] = []
+    for panel in panels:
+        if panel.width > canvas_width:
+            height = round(panel.height * canvas_width / panel.width)
+            panel = panel.resize(
+                (canvas_width, height),
+                Image.Resampling.LANCZOS,
+            )
+        scaled.append(panel)
+
+    canvas_height = sum(panel.height for panel in scaled) + gap * (len(scaled) - 1)
+    canvas = Image.new("RGB", (canvas_width, canvas_height), "#EEF2F6")
+    y = 0
+    for panel in scaled:
+        x = (canvas_width - panel.width) // 2
+        canvas.paste(panel, (x, y))
+        y += panel.height + gap
+    canvas.save(output)
+    print(f"dialogue screenshot: {output.name}")
+
+
+def create_user_dialogue_screenshots() -> None:
+    ASSET_DIR.mkdir(parents=True, exist_ok=True)
+    issue_root = SCREENSHOT_ROOT / "五个真实问题的咨询截图"
+    screenshot_map = {
+        "ai_selection.png": [
+            SCREENSHOT_ROOT / "选题讨论截图" / "1.png",
+            SCREENSHOT_ROOT / "选题讨论截图" / "2.png",
+        ],
+        "ai_spearman.png": [
+            SCREENSHOT_ROOT
+            / "Spearman 指标选择截图"
+            / "ab96b4fa9bc1ee2e17dd5f6074f69a56.png",
+            SCREENSHOT_ROOT
+            / "Spearman 指标选择截图"
+            / "5e752e3aec079e6c75f38fa98f66590f.png",
+        ],
+        "ai_dlib.png": [
+            SCREENSHOT_ROOT / "dlib 来源与使用边界截图" / "1.png",
+            SCREENSHOT_ROOT / "dlib 来源与使用边界截图" / "2.png",
+        ],
+        "ai_issue_confidence.png": [
+            issue_root / "发现低于0.4不显示类别 只输出不确定.png",
+        ],
+        "ai_issue_domain.png": [
+            issue_root / "识别不准确，修改模型.png",
+        ],
+        "ai_issue_annotation.png": [
+            issue_root / "输出图片没有置信度 类别和强度.png",
+        ],
+        "ai_issue_small_face.png": [
+            issue_root / "演讲上传视频如果脸太小不行" / "2.png",
+        ],
+        "ai_issue_camera.png": [
+            issue_root / "摄像头单张检查改为实时录像功能" / "2.png",
+            issue_root / "摄像头单张检查改为实时录像功能" / "3.png",
+        ],
+    }
+    missing = [
+        path
+        for sources in screenshot_map.values()
+        for path in sources
+        if not path.is_file()
+    ]
+    if missing:
+        missing_text = "\n".join(str(path) for path in missing)
+        raise FileNotFoundError(f"Missing dialogue screenshots:\n{missing_text}")
+
+    for filename, sources in screenshot_map.items():
+        _stack_screenshot_panels(sources, ASSET_DIR / filename)
+
+
 def create_all() -> None:
     create_code_snapshots()
-    create_ai_dialogue_figure()
+    create_user_dialogue_screenshots()
 
 
 def main() -> int:
